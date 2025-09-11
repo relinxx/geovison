@@ -1,0 +1,10 @@
+.geojson filter=lfs diff=lfs merge=lfs -text
+.tif filter=lfs diff=lfs merge=lfs -text
+.tiff filter=lfs diff=lfs merge=lfs -text
+.sqlite filter=lfs diff=lfs merge=lfs -text
+*.db filter=lfs diff=lfs merge=lfs -text
+backend/outputs filter=lfs diff=lfs merge=lfs -text
+backend/agent/environment_agent/data filter=lfs diff=lfs merge=lfs -text
+backend/agent/zoning_agent/data/outputs/** filter=lfs diff=lfs merge=lfs -text
+backend/agent/zoning_agent/src/data/.geojson filter=lfs diff=lfs merge=lfs -text
+frontend/public/.geojson filter=lfs diff=lfs merge=lfs -text
