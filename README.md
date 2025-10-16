@@ -1,2 +1,2 @@
 # geovison
-fyp project code
+fyp project geovision
