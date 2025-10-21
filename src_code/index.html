@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GeoVision: AI Urban Planning Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      window.tailwind = {
+        theme: {
+          extend: {
+            fontFamily: {
+              inter: ["Inter", "ui-sans-serif", "system-ui"],
+            },
+            colors: {
+              brand: { 500: "#22d3ee", 600: "#06b6d4" },
+            },
+          },
+        },
+      };
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      html, body, #root { height: 100%; }
+      .maplibregl-ctrl-attrib {
+        background: rgba(2, 6, 23, 0.6) !important;
+        color: #cbd5e1 !important;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+      }
+      .maplibregl-popup-content {
+        background: #0f172a; /* slate-900 */
+        color: #e2e8f0; 
+        border: 1px solid #334155;
+        border-radius: 6px;
+      }
+      .maplibregl-popup-tip { border-top-color: #334155 !important; }
+    </style>
+  </head>
+  <body class="bg-slate-950 text-slate-100 font-inter">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useEffect, useMemo, useRef, useState } = React;
+
+      // Constants
+      const MAP_CENTER = [71.5249, 34.0151]; // [lng, lat] Peshawar
+      const INIT_ZOOM = 13.5; // Zoom in a bit closer
+      const INIT_PITCH = 65; // 3D angle
+      const INIT_BEARING = -30; // 3D rotation
+      
+      // --- IMPORTANT ---
+      const MAPTILER_KEY = "pFUjjmxtYyMAk9UtxoOI"; 
+      // --- IMPORTANT ---
+
+      const MAP_STYLE_URL = `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${MAPTILER_KEY}`;
+      const TERRAIN_SOURCE_URL = `https://api.maptiler.com/tiles/terrain-rgb/tiles.json?key=${MAPTILER_KEY}`;
+      
+      const landUseColors = {
+        'Residential': '#3b82f6',
+        'Commercial': '#f59e0b',
+        'Green Space / Parks': '#22c55e'
+      };
+
+      // --- NEW: Hardcoded GeoJSON data with organic shapes ---
+      function makeDemoData() {
+        const c = [MAP_CENTER[0], MAP_CENTER[1]]; // [71.5249, 34.0151]
+        
+        const LU = {
+          RES: "Residential",
+          COM: "Commercial",
+          PAR: "Green Space / Parks",
+        };
+
+        const features = [
+          // --- Main Road (Curved) ---
+          {
+            type: "Feature",
+            properties: { name: "New Ring Road", type: "road" },
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [c[0] - 0.04, c[1] + 0.01],
+                [c[0] - 0.02, c[1] + 0.015],
+                [c[0], c[1] + 0.01],
+                [c[0] + 0.02, c[1] + 0.005],
+                [c[0] + 0.04, c[1] + 0.01]
+              ],
+            },
+          },
+          // --- Parcels ---
+          // Large Residential (North-West)
+          {
+            type: "Feature",
+            properties: { land_use: LU.RES, area: 15.2, height: 40 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] - 0.038, c[1] + 0.012],
+                [c[0] - 0.022, c[1] + 0.017],
+                [c[0] - 0.025, c[1] + 0.03],
+                [c[0] - 0.04, c[1] + 0.025],
+                [c[0] - 0.038, c[1] + 0.012]
+              ]]
+            }
+          },
+          // Commercial Strip (along road)
+          {
+            type: "Feature",
+            properties: { land_use: LU.COM, area: 4.1, height: 120 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] - 0.02, c[1] + 0.014],
+                [c[0] + 0.018, c[1] + 0.004],
+                [c[0] + 0.018, c[1] + 0.008],
+                [c[0] - 0.02, c[1] + 0.018],
+                [c[0] - 0.02, c[1] + 0.014]
+              ]]
+            }
+          },
+          // Park (Center-South)
+          {
+            type: "Feature",
+            properties: { land_use: LU.PAR, area: 9.5, height: 5 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] - 0.015, c[1] + 0.005],
+                [c[0] + 0.01, c[1] - 0.01],
+                [c[0] - 0.005, c[1] - 0.015],
+                [c[0] - 0.02, c[1] - 0.005],
+                [c[0] - 0.015, c[1] + 0.005]
+              ]]
+            }
+          },
+          // Residential (South-East)
+          {
+            type: "Feature",
+            properties: { land_use: LU.RES, area: 12.8, height: 60 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] + 0.012, c[1] - 0.012],
+                [c[0] + 0.035, c[1] - 0.01],
+                [c[0] + 0.03, c[1] - 0.02],
+                [c[0] + 0.01, c[1] - 0.022],
+                [c[0] + 0.012, c[1] - 0.012]
+              ]]
+            }
+          },
+          // Residential (East)
+          {
+            type: "Feature",
+            properties: { land_use: LU.RES, area: 8.1, height: 50 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] + 0.022, c[1] + 0.003],
+                [c[0] + 0.038, c[1] + 0.008],
+                [c[0] + 0.042, c[1] + 0.001],
+                [c[0] + 0.024, c[1] - 0.005],
+                [c[0] + 0.022, c[1] + 0.003]
+              ]]
+            }
+          },
+          // Small Commercial (South-West)
+          {
+            type: "Feature",
+            properties: { land_use: LU.COM, area: 2.5, height: 90 },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [c[0] - 0.03, c[1] - 0.01],
+                [c[0] - 0.02, c[1] - 0.012],
+                [c[0] - 0.022, c[1] - 0.02],
+                [c[0] - 0.032, c[1] - 0.018],
+                [c[0] - 0.03, c[1] - 0.01]
+              ]]
+            }
+          }
+        ];
+
+        // Separate roads from layouts
+        const layoutFeatures = features.filter(f => f.properties.land_use);
+        const roadFeatures = features.filter(f => f.properties.type === 'road');
+
+        return {
+          layout: { type: "FeatureCollection", features: layoutFeatures },
+          roads: { type: "FeatureCollection", features: roadFeatures },
+        };
+      }
+      
+      // Map component encapsulating MapLibre setup and layer management
+      function MapView({ isGenerating, isGenerated, layersVisible }) {
+        const mapContainerRef = useRef(null);
+        const mapRef = useRef(null);
+        const dataRef = useRef(null);
+
+        // Initialize map
+        useEffect(() => {
+          if (!MAPTILER_KEY.includes("YOUR_")) {
+            const map = new maplibregl.Map({
+              container: mapContainerRef.current,
+              style: MAP_STYLE_URL,
+              center: MAP_CENTER,
+              zoom: INIT_ZOOM,
+              pitch: INIT_PITCH,
+              bearing: INIT_BEARING,
+              attributionControl: true,
+            });
+
+            map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+            mapRef.current = map;
+
+            map.on('load', () => {
+              // Add 3D Terrain Source
+              map.addSource('terrain-dem', {
+                type: 'raster-dem',
+                url: TERRAIN_SOURCE_URL,
+                tileSize: 256,
+              });
+              // Enable 3D Terrain
+              map.setTerrain({ source: 'terrain-dem', exaggeration: 1.5 });
+              
+              // Add a sky layer for 3D realism
+              map.addLayer({
+                id: 'sky',
+                type: 'sky',
+                paint: {
+                  'sky-type': 'atmosphere',
+                  'sky-atmosphere-sun': [0.0, 0.0],
+                  'sky-atmosphere-sun-intensity': 5,
+                },
+              });
+            });
+
+            const handleResize = () => map.resize();
+            window.addEventListener('resize', handleResize);
+            return () => {
+              window.removeEventListener('resize', handleResize);
+              map.remove();
+            };
+          }
+        }, []);
+
+        // Add data layers when generated
+        useEffect(() => {
+          const map = mapRef.current;
+          if (!map || !isGenerated || dataRef.current) return;
+
+          // Only run once
+          dataRef.current = makeDemoData();
+          const { layout, roads } = dataRef.current;
+
+          const onMapReady = () => {
+            if (!map.getSource('layout')) {
+              map.addSource('layout', { type: 'geojson', data: layout });
+            }
+            if (!map.getSource('roads')) {
+              map.addSource('roads', { type: 'geojson', data: roads });
+            }
+
+            // --- 3D EXTRUSION LAYERS ---
+            const addExtrusionLayer = (id, color, landUse) => {
+              if (map.getLayer(id)) return;
+              map.addLayer({
+                id: id,
+                type: 'fill-extrusion',
+                source: 'layout',
+                filter: ['==', ['get', 'land_use'], landUse],
+                paint: {
+                  'fill-extrusion-color': color,
+                  'fill-extrusion-opacity': 0.75, // Slightly more opaque
+                  'fill-extrusion-height': ['get', 'height'], 
+                  'fill-extrusion-base': 0, 
+                },
+              });
+            };
+
+            addExtrusionLayer('residential-ext', landUseColors['Residential'], 'Residential');
+            addExtrusionLayer('commercial-ext', landUseColors['Commercial'], 'Commercial');
+            addExtrusionLayer('parks-ext', landUseColors['Green Space / Parks'], 'Green Space / Parks');
+
+            // Roads layer (thicker, brighter)
+            if (!map.getLayer('planned-roads')) {
+              map.addLayer({
+                id: 'planned-roads',
+                type: 'line',
+                source: 'roads',
+                paint: {
+                  'line-color': '#eab308', // yellow
+                  'line-width': 4,
+                  'line-opacity': 0.8
+                },
+              });
+            }
+
+            // --- NEW Popup on click ---
+            const clickableLayers = ['residential-ext', 'commercial-ext', 'parks-ext'];
+            const onClick = (e) => {
+              const f = e.features?.[0];
+              if (!f) return;
+              const { land_use, area, height } = f.properties || {};
+              const color = landUseColors[land_use] || '#ffffff';
+              const html = `
+                <div class="text-sm p-1">
+                  <div class="font-bold text-base" style="color: ${color}">${land_use}</div>
+                  <div class="text-slate-200">Area: <strong>${area}</strong> ha</div>
+                  <div class="text-slate-200">Max Height: <strong>${height}m</strong></div>
+                </div>
+              `;
+              new maplibregl.Popup({ closeButton: true, anchor: 'bottom' })
+                .setLngLat(e.lngLat)
+                .setHTML(html)
+                .addTo(map);
+            };
+            
+            clickableLayers.forEach((l) => {
+              map.on('click', l, onClick);
+              map.on('mouseenter', l, () => (map.getCanvas().style.cursor = 'pointer'));
+              map.on('mouseleave', l, () => (map.getCanvas().style.cursor = ''));
+            });
+          };
+
+          if (map.isStyleLoaded()) {
+            onMapReady();
+          } else {
+            map.once('load', onMapReady);
+          }
+        }, [isGenerated]);
+
+        // Toggle layer visibility
+        useEffect(() => {
+          const map = mapRef.current;
+          if (!map || !map.isStyleLoaded()) return;
+
+          const setVis = (id, visible) => {
+            if (map.getLayer(id)) {
+              map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+            }
+          };
+
+          setVis('residential-ext', layersVisible.residential);
+          setVis('commercial-ext', layersVisible.commercial);
+          setVis('parks-ext', layersVisible.parks);
+          setVis('planned-roads', layersVisible.roads);
+          
+          map.resize();
+
+        }, [layersVisible, isGenerated]);
+
+        // Resize on generation state change (panels appear)
+        useEffect(() => {
+          const map = mapRef.current;
+          if (map) setTimeout(() => map.resize(), 300); // resize after panel anim
+        }, [isGenerating, isGenerated]);
+
+        return (
+          <div className="relative h-full w-full">
+            {MAPTILER_KEY.includes("YOUR_") ? (
+               <div className="absolute inset-0 bg-red-900/60 z-50 flex flex-col items-center justify-center gap-4 text-center p-8">
+                 <div className="text-4xl">⚠️</div>
+                 <div className="text-yellow-300 text-2xl font-bold">
+                   API Key Required
+                 </div>
+                 <div className="text-slate-200 text-lg">
+                   Please get a free API key from <strong>MapTiler.com</strong> and paste it into the `MAPTILER_KEY` variable at the top of the script.
+                 </div>
+               </div>
+            ) : null}
+
+            <div ref={mapContainerRef} className="h-full w-full rounded-md" />
+
+            {isGenerating && (
+              <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center gap-4 z-20">
+                <div className="h-12 w-12 rounded-full border-4 border-slate-600 border-t-brand-500 animate-spin" />
+                <div className="text-slate-200 text-lg font-semibold">
+                  AI Agents are analyzing the area...
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+      
+      // Main App Component
+      function App() {
+        const [projectLoaded, setProjectLoaded] = useState(false);
+        const [loadMsg, setLoadMsg] = useState("");
+        const [isGenerating, setIsGenerating] = useState(false);
+        const [isGenerated, setIsGenerated] = useState(false);
+        const [activeTab, setActiveTab] = [useState('compliance'), "test"];
+        const [layersVisible, setLayersVisible] = useState({
+          residential: true,
+          commercial: true,
+          parks: true,
+          roads: true,
+        });
+
+        const handleLoadProject = () => {
+          setProjectLoaded(true);
+          setLoadMsg("Project data loaded successfully.");
+          setTimeout(() => setLoadMsg(""), 3000);
+        };
+
+        const handleGenerate = () => {
+          setIsGenerating(true);
+          // Simulate AI processing (Wizard of Oz)
+          setTimeout(() => {
+            setIsGenerating(false);
+            setIsGenerated(true);
+            setActiveTab('compliance');
+          }, 3500); // 3.5 seconds
+        };
+        
+        const handleReset = () => {
+          // Easiest way to reset the demo is to reload the page
+          window.location.reload();
+        };
+
+        const toggleLayer = (key) => (e) => {
+          setLayersVisible((prev) => ({ ...prev, [key]: e.target.checked }));
+        };
+
+        return (
+          <div className="h-screen flex flex-col">
+            {/* Header */}
+            <header className="h-16 flex-shrink-0 flex items-center justify-between px-6 border-b border-slate-800 bg-slate-950/80 sticky top-0 z-30">
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded bg-brand-600 flex items-center justify-center font-bold">G</div>
+                <h1 className="text-xl md:text-2xl font-bold">
+                  GeoVision: <span className="text-slate-300">AI Urban Planning Dashboard</span>
+                </h1>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="h-8 w-8 rounded-full bg-slate-800 flex items-center justify-center">👤</div>
+                <span className="text-slate-300 text-sm">U. Planner</span>
+              </div>
+            </header>
+
+            {/* Body */}
+            <div className="flex-1 grid grid-rows-[1fr_auto] min-h-0">
+              {/* Main content area (Sidebar + Map) */}
+              <div className="grid grid-cols-[360px_1fr] gap-4 p-4 overflow-hidden">
+                
+                {/* Left Sidebar */}
+                <aside className="h-full border border-slate-800 rounded-lg bg-slate-900/50 p-4 overflow-y-auto">
+                  
+                  {/* Project Section */}
+                  <section>
+                    <h2 className="text-lg font-semibold mb-3">Project</h2>
+                    <div className="flex flex-col gap-3">
+                      <button
+                        onClick={handleLoadProject}
+                        disabled={projectLoaded}
+                        className="px-4 py-2 rounded-md bg-slate-800 hover:bg-slate-700 disabled:bg-slate-700 disabled:text-slate-500 border border-slate-700 text-slate-100 transition"
+                      >
+                        Load Peshawar West Project
+                      </button>
+
+                      {loadMsg && (
+                        <div className="flex items-center gap-2 text-emerald-400 text-sm">
+                          <span>✔</span>
+                          <span>{loadMsg}</span>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={handleGenerate}
+                        disabled={!projectLoaded || isGenerating || isGenerated}
+                        className={
+                          "px-4 py-3 rounded-md bg-brand-600 disabled:bg-slate-700 disabled:text-slate-400 text-slate-900 font-semibold transition text-base"}
+                      >
+                        {isGenerating ? 'Generating…' : isGenerated ? '✔ Generated' : 'Generate AI Layout'}
+                      </button>
+                      
+                      {isGenerated && (
+                        <button
+                          onClick={handleReset}
+                          className="px-4 py-2 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 transition"
+                        >
+                          Reset Demo
+                        </button>
+                      )}
+                    </div>
+                  </section>
+
+                  {/* Layers Section */}
+                  <div className={`transition-opacity duration-500 ${isGenerated ? 'opacity-100' : 'opacity-0'}`}>
+                    {isGenerated && (
+                      <section className="mt-6 pt-6 border-t border-slate-800">
+                        <h2 className="text-lg font-semibold mb-3">Layers</h2>
+                        <div className="space-y-3">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={layersVisible.residential} onChange={toggleLayer('residential')} className="h-4 w-4" />
+                            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{backgroundColor: landUseColors.Residential}} /> Residential</span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={layersVisible.commercial} onChange={toggleLayer('commercial')} className="h-4 w-4" />
+                            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{backgroundColor: landUseColors.Commercial}} /> Commercial</span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={layersVisible.parks} onChange={toggleLayer('parks')} className="h-4 w-4" />
+                            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded" style={{backgroundColor: landUseColors.Parks}} /> Green Space / Parks</span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" checked={layersVisible.roads} onChange={toggleLayer('roads')} className="h-4 w-4" />
+                            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded bg-yellow-500 inline-block" /> Planned Roads</span>
+                          </label>
+                        </div>
+                      </section>
+                    )}
+                  </div>
+
+                  {/* Key Metrics */}
+                  <div className={`transition-opacity duration-500 ${isGenerated ? 'opacity-100' : 'opacity-0'}`}>
+                    {isGenerated && (
+                      <section className="mt-6 pt-6 border-t border-slate-800">
+                        <h2 className="text-lg font-semibold mb-3">Key Metrics</h2>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between bg-slate-800/60 p-3 rounded border border-slate-700">
+                            <span className="text-slate-300">Zoning Compliance</span>
+                            <span className="text-emerald-400 font-semibold flex items-center gap-2">✔ 98% Compliant</span>
+                          </div>
+                          <div className="flex items-center justify-between bg-slate-800/60 p-3 rounded border border-slate-700">
+                            <span className="text-slate-300">Green Space Ratio</span>
+                            <span className="text-slate-200">16.5% <span className="text-slate-400">(Target: 15%)</span></span>
+                          </div>
+                          <div className="flex items-center justify-between bg-slate-800/60 p-3 rounded border border-slate-700">
+                            <span className="text-slate-300">Est. Population</span>
+                            <span className="text-slate-200">75,000</span>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+                  </div>
+                </aside>
+
+                {/* Main Map View */}
+                <main className="border border-slate-800 rounded-lg overflow-hidden bg-slate-900/40">
+                  <MapView
+                    isGenerating={isGenerating}
+                    isGenerated={isGenerated}
+                    layersVisible={layersVisible}
+                  />
+                </main>
+              </div>
+
+              {/* Bottom Panel */}
+              <div className={`border-t border-slate-800 bg-slate-950/70 transition-all duration-300 ${isGenerated ? 'max-h-[300px]' : 'max-h-0 overflow-hidden'}`}>
+                <div className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <button
+                      className={`px-3 py-1.5 rounded-md border text-sm ${
+                        activeTab === 'compliance'
+                          ? 'bg-slate-800 border-slate-700 text-slate-100'
+                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                      onClick={() => setActiveTab('compliance')}
+                    >
+                      Compliance Report
+                    </button>
+                    <button
+                      className={`px-3 py-1.5 rounded-md border text-sm ${
+                        activeTab === 'simulation'
+                          ? 'bg-slate-800 border-slate-700 text-slate-100'
+                          : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                      onClick={() => setActiveTab('simulation')}
+                    >
+                      Simulation Log
+                    </button>
+                  </div>
+
+                  <div className="h-[120px] border border-slate-800 rounded-lg bg-slate-900/50 p-4 font-mono text-sm overflow-y-auto">
+                    {activeTab === 'compliance' ? (
+                      <div className="space-y-2">
+                        <div className="text-brand-500">[Zoning Agent]</div>
+                        <p className="text-slate-300">
+                           Analysis complete. All <strong>Residential</strong> plots meet setback requirements.
+                          <br /> <span className="text-yellow-400">WARNING: 2 minor commercial encroachments detected on 'COM-03' and 'COM-05'.</span>
+                        </p>
+                      </div>
+                    ) : (
+                        <div className="space-y-2">
+                          <div className="text-brand-500">[UrbanSim Evaluation Engine]</div>
+                          <p className="text-slate-300">
+                            &gt; Layout evaluation complete. This is <strong>Scenario 2 (Balanced Model)</strong>.
+                            <br />&gt; <span className="text-emerald-400">Zoning/Env. Score: 92% (High)</span>
+                            <br />&gt; <span className="text-emerald-400">Road Network Efficiency: 85% (Good)</span>
+                            <br />&gt; <span className="text-slate-300">&gt; This layout offers the best compromise between high compliance, good accessibility, and moderate density.</span>
+                          </p>
+                        </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+  </body>
+</html>
