@@ -1,0 +1,39 @@
+<svg width="800" height="800" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+
+  <!-- Parcel 1 -->
+  <polygon id="p1" points="50,60 180,40 230,120 160,190 70,150" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 2 -->
+  <polygon id="p2" points="200,50 330,80 310,180 250,220 180,150" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 3 -->
+  <polygon id="p3" points="350,60 470,50 500,120 420,200 350,150" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 4 -->
+  <polygon id="p4" points="500,80 630,60 680,140 600,180 520,140" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 5 -->
+  <polygon id="p5" points="80,230 160,260 180,350 90,340 40,280" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 6 -->
+  <polygon id="p6" points="200,250 300,230 340,300 320,360 220,350" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 7 -->
+  <polygon id="p7" points="360,260 460,240 520,310 450,370 360,330" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 8 -->
+  <polygon id="p8" points="540,260 640,250 690,330 640,390 550,340" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 9 -->
+  <polygon id="p9" points="90,420 170,410 220,480 150,520 80,470" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 10 -->
+  <polygon id="p10" points="250,420 330,410 380,480 330,540 240,500" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 11 -->
+  <polygon id="p11" points="400,420 470,420 540,480 480,530 420,500" fill="#ccc" stroke="#555"/>
+
+  <!-- Parcel 12 -->
+  <polygon id="p12" points="560,420 650,410 700,490 650,540 560,500" fill="#ccc" stroke="#555"/>
+
+</svg>

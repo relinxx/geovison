@@ -58,9 +58,11 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+myvenv/
 
 # OS/editor junk
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
