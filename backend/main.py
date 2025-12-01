@@ -61,6 +61,13 @@ class ParcelRequest(BaseModel):
     parcels: List[Any]
 
 
+class ZoningRagRequest(BaseModel):
+    """Request schema for Zoning RAG chat placeholder."""
+    question: str
+    apn: Optional[str] = None
+    context: Optional[Dict[str, Any]] = None
+
+
 @app.get("/health", tags=["system"])
 def health_check() -> dict:
     """Simple health check endpoint."""
@@ -173,6 +180,48 @@ def predict_suitability(request: ParcelRequest) -> dict:
         raise HTTPException(
             status_code=500, detail=f"Internal server error: {str(e)}"
         )
+
+
+@app.post("/rag/zoning/ask", tags=["rag", "zoning"])
+def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
+    """
+    Placeholder Zoning RAG endpoint.
+
+    Accepts a question, optional APN, and optional parcel context (properties).
+    Returns a simple, deterministic response so the frontend chat UI works now.
+
+    When ready, replace this with a real RAG pipeline (Azure AI Search / OpenAI, etc.).
+    """
+    try:
+        ctx = req.context or {}
+        # Extract a few helpful fields if present
+        zoning = ctx.get("ZONING_CODE") or ctx.get("ZONE_NAME") or "N/A"
+        juris = ctx.get("JURISDICTION") or ctx.get("Name") or "N/A"
+        gp = ctx.get("GP_LAND_USE") or ctx.get("GP_LU_DESC") or "N/A"
+        max_far = ctx.get("MAX_FAR") or ctx.get("MAXFLR") or "N/A"
+        max_h = ctx.get("MAX_HEIGHT") or ctx.get("HEIGHT") or "N/A"
+        lot = ctx.get("MIN_LOT_SIZE") or ctx.get("LOT") or "N/A"
+
+        answer_lines = [
+            f"Question: {req.question}",
+        ]
+        if req.apn:
+            answer_lines.append(f"Parcel APN: {req.apn}")
+        answer_lines.extend([
+            f"Jurisdiction: {juris}",
+            f"Zoning: {zoning}",
+            f"General Plan (if available): {gp}",
+            f"Max FAR: {max_far}",
+            f"Max Height: {max_h}",
+            f"Min Lot Size: {lot}",
+        ])
+        answer_lines.append(
+            "Note: This is a placeholder response. The production RAG pipeline will retrieve and summarize official zoning/code references."
+        )
+
+        return {"answer": "\n".join(answer_lines)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"RAG error: {e}")
 
 
 if __name__ == "__main__":

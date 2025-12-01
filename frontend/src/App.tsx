@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MainLayout } from './layouts/MainLayout';
 import { HomePage } from './pages/HomePage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { LayersPage } from './pages/LayersPage';
 import { AgentDetailPanel } from './components/AgentDetailPanel';
 import { Toaster } from './components/ui/sonner';
 import { Layers, Users, Shield, Settings } from 'lucide-react';
@@ -69,11 +70,11 @@ export default function App() {
       )}
 
       {activeView === 'layers' && (
-        <PlaceholderPage
-          icon={Layers}
-          title="Layers View"
-          description="Manage and configure map layers"
-          color="#4FFFA7"
+        <LayersPage
+          metrics={metrics}
+          simulationTime={simulationTime}
+          zones={zones}
+          selectedRegion={selectedRegion}
         />
       )}
 

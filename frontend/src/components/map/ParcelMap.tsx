@@ -8,6 +8,12 @@ interface ParcelMapProps {
   scoresById: Map<string, ParcelSuitabilityScores>;
   colorMode: 'environmental_risk' | 'residential' | 'commercial' | 'industrial' | 'green' | 'best' | 'dominant';
   onParcelSelect?: (apn: string, properties: FeatureProperties) => void;
+  /** When true, only render features with a valid zoning property (default key 'ZONING_CODE'). */
+  onlyWithZoning?: boolean;
+  /** Property name to check for zoning existence; defaults to 'ZONING_CODE'. */
+  zoningProperty?: string;
+  /** Values to exclude for zoningProperty (e.g., '', 'UNKNOWN', null). */
+  zoningExcludeValues?: Array<string | null | undefined>;
 }
 
 interface FeatureProperties {
@@ -17,7 +23,7 @@ interface FeatureProperties {
   [key: string]: any;
 }
 
-export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect }: ParcelMapProps) {
+export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, onlyWithZoning = false, zoningProperty = 'ZONING_CODE', zoningExcludeValues = ['', 'UNKNOWN', null, undefined] }: ParcelMapProps) {
   const [data, setData] = useState<any | null>(null);
 
   useEffect(() => {
@@ -81,6 +87,25 @@ export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect }:
 
   if (!data) return null;
 
+  // Optionally filter features to only those with zoning info
+  let renderData = data;
+  if (onlyWithZoning && data && Array.isArray(data.features)) {
+    const excludeSet = new Set(
+      zoningExcludeValues.map((v) => (typeof v === 'string' ? v.toUpperCase().trim() : v))
+    );
+    const filtered = data.features.filter((f: any) => {
+      const props = (f && f.properties) || {};
+      const val = props[zoningProperty];
+      if (val === null || val === undefined) return false;
+      if (typeof val === 'string') {
+        const norm = val.toUpperCase().trim();
+        return !excludeSet.has(norm) && norm.length > 0;
+      }
+      return true; // non-string, present values count as valid
+    });
+    renderData = { ...data, features: filtered };
+  }
+
   // Rough center on San Diego; adjust zoom as needed
   const center: [number, number] = [32.8, -117.0];
 
@@ -96,7 +121,7 @@ export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect }:
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <GeoJSON
-        data={data}
+        data={renderData}
         style={styleFeature as any}
         onEachFeature={(feature, layer) => {
           const props: FeatureProperties = (feature.properties || {}) as FeatureProperties;

@@ -86,6 +86,19 @@ class ApiClient {
     });
   }
 
+  // RAG: Ask zoning question (placeholder endpoint)
+  async zoningRagAsk(payload: {
+    question: string;
+    apn?: string | null;
+    context?: Record<string, any>;
+  }): Promise<{ answer: string } | any> {
+    // Endpoint name is a placeholder; update when backend is ready
+    return this.request('/rag/zoning/ask', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   // TODO: Integrate with AI agents
   async runEnvironmentalAgent(input: unknown): Promise<unknown> {
     return this.request('/agents/environmental', {
