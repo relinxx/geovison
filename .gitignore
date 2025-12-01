@@ -60,6 +60,9 @@ __pycache__/
 venv/
 myvenv/
 
+# Large GIS data for environment agent (kept local only)
+backend/agent/environment_agent/data/
+frontend/public/parcels_env_risk_clipped.geojson
 # OS/editor junk
 .DS_Store
 Thumbs.db
