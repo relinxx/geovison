@@ -105,6 +105,7 @@ export interface ParcelSuitabilityScores {
   commercial: number;
   industrial: number;
   green: number;
+  environmental_risk?: number;
 }
 
 export interface ParcelWithScores extends Parcel {

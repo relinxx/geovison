@@ -41,7 +41,8 @@ def get_agent() -> SuitabilityAgent:
     if _agent is None:
         # Path is relative to backend directory (where main.py is located)
         backend_dir = Path(__file__).resolve().parent
-        model_path = backend_dir / "agent" / "environment_agent" / "models" / "suitability_model.pkl"
+        # Point to the SanGIS output file
+        model_path = backend_dir / "agent" / "environment_agent" / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
         _agent = SuitabilityAgent(model_path=model_path)
     return _agent
 

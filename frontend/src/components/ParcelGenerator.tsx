@@ -23,55 +23,15 @@ export default function ParcelGenerator({
   const svgElementId = `${uniqueId}-parcel-svg`;
 
   useEffect(() => {
-    // Load SVG from public folder
-    fetch('/parcels.svg')
-      .then((response) => response.text())
-      .then((svgText) => {
-        const parser = new DOMParser();
-        const svgDoc = parser.parseFromString(svgText, 'image/svg+xml');
-        const svgElement = svgDoc.documentElement;
-        
-        // Get the container and inject the SVG
-        const container = document.getElementById(svgContainerId);
-        if (container) {
-          container.innerHTML = '';
-          container.appendChild(svgElement);
-          
-          // Set ID for ParcelSelection to find it
-          svgElement.setAttribute('id', svgElementId);
-          
-          // Notify parent of SVG ID for coloring
-          if (onSvgIdChange) {
-            onSvgIdChange(svgElementId);
-          }
-          
-          // Extract parcel data
-          const polygonElements = svgElement.querySelectorAll("polygon");
-          const result: Parcel[] = [];
+    // NOTE: Previously this component loaded parcels from a static SVG at /parcels.svg.
+    // That SVG has been deprecated in favor of real, backend-driven parcel data.
+    // If no parcels are provided by props, we simply render an empty container.
+    if (onSvgIdChange) {
+      onSvgIdChange(svgElementId);
+    }
 
-          polygonElements.forEach((poly) => {
-            const id = poly.getAttribute("id") || "";
-
-            const rawPoints = poly
-              .getAttribute("points")!
-              .trim()
-              .split(" ")
-              .map((pair) => pair.split(",").map(Number) as [number, number]);
-
-            const centroid = computeCentroid(rawPoints);
-            result.push({ id, polygon: rawPoints, centroid });
-          });
-
-          setSvgLoaded(true);
-          
-          if (onParcelsChange) {
-            onParcelsChange(result);
-          }
-        }
-      })
-      .catch((error) => {
-        console.error('Error loading SVG:', error);
-      });
+    // Mark SVG as loaded so ParcelSelection can attach to the interactive layer
+    setSvgLoaded(true);
   }, [onParcelsChange, onSvgIdChange, svgContainerId, svgElementId]);
 
   function computeCentroid(points: [number, number][]): { x: number; y: number } {
@@ -82,8 +42,8 @@ export default function ParcelGenerator({
 
   return (
     <div className={className}>
-      <div 
-        id={svgContainerId} 
+      <div
+        id={svgContainerId}
         className="w-full h-full"
       />
       

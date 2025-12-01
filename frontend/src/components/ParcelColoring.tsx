@@ -4,7 +4,7 @@ import { ParcelSuitabilityScores, LandUseAssignment } from '../types';
 interface ParcelColoringProps {
   svgId: string;
   scores: Map<string, ParcelSuitabilityScores>;
-  colorMode: 'residential' | 'commercial' | 'industrial' | 'green' | 'best' | 'dominant' | 'land_use_plan';
+  colorMode: 'residential' | 'commercial' | 'industrial' | 'green' | 'best' | 'dominant' | 'land_use_plan' | 'environmental_risk';
   landUsePlan?: Map<string, LandUseAssignment>;
 }
 
@@ -161,7 +161,23 @@ export function ParcelColoring({
         opacity = '0.9';
       } else {
         // Single mode: color by specific suitability type
-        const score = parcelScores[colorMode];
+        const score: number = (() => {
+          switch (colorMode) {
+            case 'residential':
+              return parcelScores.residential;
+            case 'commercial':
+              return parcelScores.commercial;
+            case 'industrial':
+              return parcelScores.industrial;
+            case 'green':
+              return parcelScores.green;
+            case 'environmental_risk':
+              // If environmental risk is part of parcelScores, use it; otherwise fallback to 0
+              return (parcelScores as any).environmental_risk ?? 0;
+            default:
+              return 0;
+          }
+        })();
         
         switch (colorMode) {
           case 'residential':
@@ -179,6 +195,11 @@ export function ParcelColoring({
           case 'green':
             fillColor = getColorForScore(score, '#10b981', '#065f46'); // green shades
             strokeColor = '#059669';
+            break;
+          case 'environmental_risk':
+            // High risk (1.0) = Red, Low risk (0.0) = Green
+            fillColor = getColorForScore(score, '#ef4444', '#22c55e'); 
+            strokeColor = '#b91c1c';
             break;
           default:
             fillColor = '#808080';
