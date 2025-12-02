@@ -8,6 +8,8 @@ from pydantic import BaseModel
 from agent.environment_agent.agent import SuitabilityAgent
 from utils.features import FEATURE_SCHEMA, attach_features
 from utils.geojson_output import build_output_geojson
+from agent.zoning_agent.rag_service import RagService, ChatSessionStore
+import os
 
 
 app = FastAPI(title="GeoVision Backend", version="0.1.0")
@@ -22,6 +24,8 @@ app.add_middleware(
 )
 
 _agent: Optional[SuitabilityAgent] = None
+_rag: Optional[RagService] = None
+_chat_sessions = ChatSessionStore()
 
 
 def get_agent() -> SuitabilityAgent:
@@ -66,6 +70,7 @@ class ZoningRagRequest(BaseModel):
     question: str
     apn: Optional[str] = None
     context: Optional[Dict[str, Any]] = None
+    session_id: Optional[str] = None
 
 
 @app.get("/health", tags=["system"])
@@ -182,44 +187,64 @@ def predict_suitability(request: ParcelRequest) -> dict:
         )
 
 
+@app.on_event("startup")
+def _init_rag() -> None:
+    global _rag
+    # Where to persist Chroma
+    backend_dir = Path(__file__).resolve().parent
+    persist = backend_dir / "agent" / "zoning_agent" / "src" / "chroma_db"
+    _rag = RagService(persist_dir=persist)
+    # Ingest PDFs from src/data if collection is empty
+    data_dir = backend_dir / "agent" / "zoning_agent" / "src" / "data"
+    try:
+        # Only ingest if empty to avoid duplicate work
+        if _rag.collection.count() == 0:
+            _rag.ingest_dir(data_dir)
+    except Exception:
+        pass
+
+
 @app.post("/rag/zoning/ask", tags=["rag", "zoning"])
 def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     """
-    Placeholder Zoning RAG endpoint.
+    Zoning RAG endpoint with persistent Chroma and session-scoped parcel context.
 
-    Accepts a question, optional APN, and optional parcel context (properties).
-    Returns a simple, deterministic response so the frontend chat UI works now.
-
-    When ready, replace this with a real RAG pipeline (Azure AI Search / OpenAI, etc.).
+    Behavior:
+    - First message after selecting a parcel: send `apn` and `context` once.
+    - Subsequent messages: omit `apn/context`; backend remembers via `session_id`.
+    - If `apn` is provided later and changes, we update the session parcel context.
     """
     try:
-        ctx = req.context or {}
-        # Extract a few helpful fields if present
-        zoning = ctx.get("ZONING_CODE") or ctx.get("ZONE_NAME") or "N/A"
-        juris = ctx.get("JURISDICTION") or ctx.get("Name") or "N/A"
-        gp = ctx.get("GP_LAND_USE") or ctx.get("GP_LU_DESC") or "N/A"
-        max_far = ctx.get("MAX_FAR") or ctx.get("MAXFLR") or "N/A"
-        max_h = ctx.get("MAX_HEIGHT") or ctx.get("HEIGHT") or "N/A"
-        lot = ctx.get("MIN_LOT_SIZE") or ctx.get("LOT") or "N/A"
+        if _rag is None:
+            raise HTTPException(status_code=500, detail="RAG service not initialized")
 
-        answer_lines = [
-            f"Question: {req.question}",
+        # Manage chat session
+        sid = _chat_sessions.ensure(req.session_id)
+        if req.apn and req.context is not None:
+            # Update parcel selection for this session (first prompt after select/change)
+            _chat_sessions.set_parcel(sid, req.apn, req.context)
+        apn, parcel_ctx = _chat_sessions.get_parcel(sid)
+
+        # Construct retrieval query using question + parcel hints
+        constructed = _rag.construct_query(req.question, parcel_ctx)
+        retrieved = _rag.retrieve(constructed, top_k=6, mmr=True)
+
+        # Generate answer with parcel context + retrieved chunks
+        answer = _rag.answer(req.question, parcel_ctx, retrieved)
+
+        # Minimal citations
+        citations = [
+            {
+                "source": r.metadata.get("source"),
+                "start_page": r.metadata.get("start_page"),
+                "end_page": r.metadata.get("end_page"),
+            }
+            for r in retrieved[:6]
         ]
-        if req.apn:
-            answer_lines.append(f"Parcel APN: {req.apn}")
-        answer_lines.extend([
-            f"Jurisdiction: {juris}",
-            f"Zoning: {zoning}",
-            f"General Plan (if available): {gp}",
-            f"Max FAR: {max_far}",
-            f"Max Height: {max_h}",
-            f"Min Lot Size: {lot}",
-        ])
-        answer_lines.append(
-            "Note: This is a placeholder response. The production RAG pipeline will retrieve and summarize official zoning/code references."
-        )
 
-        return {"answer": "\n".join(answer_lines)}
+        return {"answer": answer, "session_id": sid, "apn": apn, "citations": citations}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"RAG error: {e}")
 

@@ -17,6 +17,8 @@ export function ZoningChatPanel({ selectedApn, selectedProps }: ZoningChatPanelP
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [parcelPending, setParcelPending] = useState<boolean>(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll on new message
@@ -29,6 +31,15 @@ export function ZoningChatPanel({ selectedApn, selectedProps }: ZoningChatPanelP
   const header = useMemo(() => {
     const apnText = selectedApn ? `APN ${selectedApn}` : 'No parcel selected';
     return apnText;
+  }, [selectedApn]);
+
+  // When parcel selection changes, mark that parcel context should be sent once
+  useEffect(() => {
+    if (selectedApn) {
+      setParcelPending(true);
+      // reset session so backend knows to attach new parcel
+      setSessionId(null);
+    }
   }, [selectedApn]);
 
   async function send() {
@@ -46,14 +57,21 @@ export function ZoningChatPanel({ selectedApn, selectedProps }: ZoningChatPanelP
     setLoading(true);
 
     try {
-      // Attempt backend call; if missing, fall back to a local stub
-      const payload: any = {
-        question: text,
-        apn: selectedApn,
-        context: selectedProps ?? {},
-      };
+      // Build payload: send parcel context only once after selection
+      const payload: any = { question: text };
+      if (sessionId) payload.session_id = sessionId;
+      if (parcelPending && selectedApn) {
+        payload.apn = selectedApn;
+        payload.context = selectedProps ?? {};
+      }
       const res = await apiClient.zoningRagAsk(payload);
       const answer = (res as any)?.answer || 'No answer available.';
+      const returnedSessionId = (res as any)?.session_id || null;
+      if (returnedSessionId && !sessionId) {
+        setSessionId(returnedSessionId);
+      }
+      // After first send with parcel, mark as sent
+      if (parcelPending) setParcelPending(false);
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
