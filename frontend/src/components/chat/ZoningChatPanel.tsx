@@ -46,14 +46,17 @@ export function ZoningChatPanel({ selectedApn, selectedProps }: ZoningChatPanelP
     setLoading(true);
 
     try {
-      // Attempt backend call; if missing, fall back to a local stub
-      const payload: any = {
+      const payload = {
         question: text,
-        apn: selectedApn,
-        context: selectedProps ?? {},
+        apn: selectedApn || null,
+        context: selectedProps || {},
       };
+      
+      console.log('Sending RAG request:', payload);
       const res = await apiClient.zoningRagAsk(payload);
-      const answer = (res as any)?.answer || 'No answer available.';
+      console.log('Received RAG response:', res);
+      
+      const answer = res?.answer || 'No answer available.';
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -62,10 +65,12 @@ export function ZoningChatPanel({ selectedApn, selectedProps }: ZoningChatPanelP
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err: any) {
+      console.error('RAG request failed:', err);
+      const errorMessage = err?.message || String(err) || 'Unknown error';
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: `Backend not available yet. (Error: ${err?.message || err})` ,
+        content: `❌ Error: ${errorMessage}\n\nPlease ensure the backend is running on http://localhost:8000`,
         ts: Date.now(),
       };
       setMessages((prev) => [...prev, assistantMsg]);

@@ -1,0 +1,32 @@
+[33m279b3c2[m[33m ([m[1;31morigin/basicIntegration/Taha[m[33m, [m[1;32mbasicIntegration/Taha[m[33m)[m Beta 0.1 :) Integrated a modified env agent with modified frontend and made a basic backend. env now outputs land suitability numbers for each parcel from the frontend i.e multiregressor output. Modified the dataset aswell. Frontend uses svg to represent land pieces. Created new datatypes in frontend and used them throughout frontend main code to enforce consistency. Aur bhi kaam kiya but m too lazy to list all of em.
+[33m5b4ae0c[m Merge branch 'enviromentalAgent/Rehan' into integration
+[33m0636840[m[33m ([m[1;31morigin/frontend-yousaf[m[33m, [m[1;32mfrontend-yousaf[m[33m)[m Add frontend code by Yousaf
+[33me7701ca[m Add frontend code by Yousaf
+[33me0b188d[m[33m ([m[1;31morigin/environmentAgent/Rehan[m[33m, [m[1;32menviromentalAgent/Rehan[m[33m)[m updated env agent
+[33mee9d11c[m[33m ([m[1;31morigin/zoningAgent/Rehan[m[33m, [m[1;32mzoningAgent/Rehan[m[33m)[m removed env
+[33m50562f1[m all required files for craeting zoning agent
+[33mb06856c[m all required files for craeting zoning agent
+[33m76b09a1[m all required files for craeting zoning agent
+[33m7cedce0[m all required files for craeting zoning agent
+[33m7b06b59[m all required files for craeting zoning agent
+[33m3b6f822[m Delete concept_practice/zoning_agent/src/main.py
+[33m189cdb2[m Delete concept_practice/zoning_agent/src/.env
+[33m788e070[m updated python script
+[33mfde6b38[m updated python script
+[33m4d24d35[m added data source files
+[33mf619359[m initialized new files for zoning agent
+[33m1cebf45[m updated stuff
+[33mebb7b6f[m added prototype of project in src code folder
+[33m4c3c26c[m Merge branch 'yousaf' of https://github.com/relinxx/geovison
+[33me61b4a7[m added demo project code and updated architecture diagram
+[33m19deea9[m V0 prototype is  create just to clear the air
+[33m840c4e0[m Added test code document in documentation folder
+[33m97ff692[m Merge branch 'main' of https://github.com/relinxx/geovison
+[33m3f8d57e[m added new and updated diagrams
+[33m8f9a93d[m Add files via upload
+[33mf19e845[m Add files via upload
+[33med0a2c1[m added usecase diagram first draft
+[33m79baae8[m newly created directories
+[33mdf6f65a[m newly created directories
+[33m756862d[m fyp usecases
+[33mdc3d6fd[m Initial commit

@@ -1,0 +1,614 @@
+\chapter{Software Requirements Specifications}
+\label{sec:srs}
+
+This chapter presents the software requirements specifications for GeoVision, including functional requirements, quality attributes, use cases, diagrams, test plans, and UI wireframes.
+
+\section{List of Features}
+
+GeoVision provides the following key features:
+
+\begin{enumerate}
+    \item \textbf{Interactive Map Visualization:} Web-based map interface using Leaflet for displaying GeoJSON parcel data with environmental risk coloring
+    \item \textbf{Orchestrator Agent:} Central coordinator that receives planning requests, manages job lifecycle, orchestrates multiple agents, and tracks progress
+    \item \textbf{Environmental Risk Assessment:} Real-time evaluation of parcels based on multiple environmental factors (flood, fault, liquefaction, fire, ESA, MSCP)
+    \item \textbf{Suitability Scoring:} Automated scoring for residential, commercial, industrial, and green space suitability (0-1 scale)
+    \item \textbf{Parcel Selection:} Interactive selection of parcels on the map with detailed property information display
+    \item \textbf{Zoning RAG Chat:} Intelligent chat interface for querying zoning regulations using Retrieval-Augmented Generation
+    \item \textbf{Multi-Plan Generation:} Spatial Agent generates multiple alternative land-use plans using GA/NSGA-II optimization
+    \item \textbf{Plan Gallery:} UI component for viewing and comparing multiple planning alternatives
+    \item \textbf{KPI Comparison:} Charts and metrics for comparing plan performance across objectives
+    \item \textbf{GeoJSON Export/Import:} Support for importing and exporting parcel data and plans in GeoJSON format
+    \item \textbf{Multi-layer View:} Support for viewing multiple data layers including environmental risk, zoning information, and plan overlays
+    \item \textbf{REST API:} Comprehensive API for programmatic access to suitability scoring, RAG queries, orchestration, and plan generation
+\end{enumerate}
+
+\section{Functional Requirements}
+
+\subsection{FR1: Map Visualization}
+
+\begin{itemize}
+    \item \textbf{FR1.1:} The system shall display an interactive map using Leaflet library
+    \item \textbf{FR1.2:} The system shall load and render GeoJSON parcel data from backend API or local files
+    \item \textbf{FR1.3:} The system shall color-code parcels based on environmental risk scores (5-band discrete colors)
+    \item \textbf{FR1.4:} The system shall support zoom and pan operations on the map
+    \item \textbf{FR1.5:} The system shall display map legend showing risk score color mapping
+\end{itemize}
+
+\subsection{FR2: Environmental Risk Assessment}
+
+\begin{itemize}
+    \item \textbf{FR2.1:} The system shall evaluate parcels based on flood zone data
+    \item \textbf{FR2.2:} The system shall evaluate parcels based on fault line proximity
+    \item \textbf{FR2.3:} The system shall evaluate parcels based on liquefaction risk
+    \item \textbf{FR2.4:} The system shall evaluate parcels based on fire zone classification
+    \item \textbf{FR2.5:} The system shall evaluate parcels based on ESA (Environmentally Sensitive Areas) designation
+    \item \textbf{FR2.6:} The system shall evaluate parcels based on MSCP (Multiple Species Conservation Program) areas
+    \item \textbf{FR2.7:} The system shall compute overall environmental risk score (0-100 scale)
+\end{itemize}
+
+\subsection{FR3: Suitability Scoring}
+
+\begin{itemize}
+    \item \textbf{FR3.1:} The system shall compute residential suitability score (0-1 scale)
+    \item \textbf{FR3.2:} The system shall compute commercial suitability score (0-1 scale)
+    \item \textbf{FR3.3:} The system shall compute industrial suitability score (0-1 scale)
+    \item \textbf{FR3.4:} The system shall compute green space suitability score (0-1 scale)
+    \item \textbf{FR3.5:} The system shall adjust suitability scores based on environmental risk
+\end{itemize}
+
+\subsection{FR4: Parcel Interaction}
+
+\begin{itemize}
+    \item \textbf{FR4.1:} The system shall allow users to click on parcels to select them
+    \item \textbf{FR4.2:} The system shall display parcel properties (APN, risk scores, zoning info) when selected
+    \item \textbf{FR4.3:} The system shall highlight selected parcels visually
+    \item \textbf{FR4.4:} The system shall support hover tooltips showing basic parcel information
+\end{itemize}
+
+\subsection{FR5: Zoning RAG Chat}
+
+\begin{itemize}
+    \item \textbf{FR5.1:} The system shall provide a chat interface for zoning-related questions
+    \item \textbf{FR5.2:} The system shall retrieve relevant zoning documents using ChromaDB vector search
+    \item \textbf{FR5.3:} The system shall generate answers using OpenAI GPT models with retrieved context
+    \item \textbf{FR5.4:} The system shall include parcel context (APN, properties) in RAG queries when available
+    \item \textbf{FR5.5:} The system shall display chat history with user and assistant messages
+\end{itemize}
+
+\subsection{FR6: Orchestrator Agent}
+
+\begin{itemize}
+    \item \textbf{FR6.1:} The system shall provide an Orchestrator Agent that receives planning requests from frontend
+    \item \textbf{FR6.2:} The system shall allow Orchestrator to call Environmental Suitability Agent and Zoning RAG Agent in parallel
+    \item \textbf{FR6.3:} The system shall allow Orchestrator to merge outputs from Environmental and Zoning agents
+    \item \textbf{FR6.4:} The system shall allow Orchestrator to send contextualized data to Spatial Agent
+    \item \textbf{FR6.5:} The system shall provide job lifecycle management (created, running, completed, failed)
+    \item \textbf{FR6.6:} The system shall provide progress tracking for long-running jobs
+    \item \textbf{FR6.7:} The system shall support retry mechanisms for failed agent calls
+    \item \textbf{FR6.8:} The system shall provide API endpoints for job submission and status checking
+\end{itemize}
+
+\subsection{FR7: Spatial Agent}
+
+\begin{itemize}
+    \item \textbf{FR7.1:} The system shall provide a Spatial Agent that generates multiple alternative land-use plans
+    \item \textbf{FR7.2:} The system shall use Genetic Algorithms (GA) or NSGA-II for multi-objective optimization
+    \item \textbf{FR7.3:} The system shall generate diverse, equally optimized plans (Pareto-optimal solutions)
+    \item \textbf{FR7.4:} The system shall consider suitability scores, zoning constraints, environmental risks, and user objectives
+    \item \textbf{FR7.5:} The system shall output plan KPIs (Key Performance Indicators) for each generated plan
+    \item \textbf{FR7.6:} The system shall output plans in GeoJSON format
+    \item \textbf{FR7.7:} The system shall support configurable optimization objectives (e.g., maximize residential, minimize risk)
+    \item \textbf{FR7.8:} The system shall support constraint handling (e.g., locked parcels, zoning overrides)
+\end{itemize}
+
+\subsection{FR8: Plan Visualization and Comparison}
+
+\begin{itemize}
+    \item \textbf{FR8.1:} The system shall provide a Plan Gallery UI for viewing multiple planning alternatives
+    \item \textbf{FR8.2:} The system shall display KPI comparison charts for comparing plan performance
+    \item \textbf{FR8.3:} The system shall support overlaid map visualization showing plan differences
+    \item \textbf{FR8.4:} The system shall support plan difference/highlight mode to show changes between plans
+    \item \textbf{FR8.5:} The system shall allow users to select and view individual plans in detail
+    \item \textbf{FR8.6:} The system shall support exporting selected plans as GeoJSON
+\end{itemize}
+
+\subsection{FR9: Data Management}
+
+\begin{itemize}
+    \item \textbf{FR9.1:} The system shall support loading GeoJSON data from backend API
+    \item \textbf{FR9.2:} The system shall support fallback to local GeoJSON files if API unavailable
+    \item \textbf{FR9.3:} The system shall validate GeoJSON format before processing
+    \item \textbf{FR9.4:} The system shall handle missing or invalid parcel data gracefully
+    \item \textbf{FR9.5:} The system shall support loading and saving generated plans
+\end{itemize}
+
+\section{Quality Attributes}
+
+\subsection{Performance}
+
+\begin{itemize}
+    \item API response time for suitability scoring: < 2 seconds for 100 parcels
+    \item Map rendering: Initial load < 3 seconds for 1000 parcels
+    \item RAG query response time: < 5 seconds
+    \item Orchestrator job submission: < 1 second
+    \item Orchestrator agent coordination overhead: < 500ms per agent call
+    \item Plan generation time: < 30 seconds for small areas (< 1000 parcels), < 5 minutes for city-scale
+    \item Frontend page load time: < 2 seconds
+    \item Plan gallery rendering: < 1 second for 10 plans
+\end{itemize}
+
+\subsection{Reliability}
+
+\begin{itemize}
+    \item System uptime: 99\% availability during business hours
+    \item Error handling: Graceful degradation when services unavailable
+    \item Data validation: All inputs validated before processing
+    \item Fallback mechanisms: Local file fallback when API unavailable
+\end{itemize}
+
+\subsection{Usability}
+
+\begin{itemize}
+    \item Intuitive user interface requiring minimal training
+    \item Responsive design supporting desktop and tablet devices
+    \item Clear visual feedback for user actions
+    \item Helpful error messages and loading indicators
+\end{itemize}
+
+\subsection{Maintainability}
+
+\begin{itemize}
+    \item Modular architecture with clear separation of concerns
+    \item Comprehensive code documentation
+    \item Type-safe code using TypeScript
+    \item Consistent coding standards and patterns
+\end{itemize}
+
+\subsection{Security}
+
+\begin{itemize}
+    \item Input validation to prevent injection attacks
+    \item CORS configuration for API security
+    \item Secure handling of API keys (environment variables)
+    \item No sensitive data stored in client-side code
+\end{itemize}
+
+\section{Non-Functional Requirements}
+
+\subsection{NFR1: Scalability}
+
+The system shall support:
+\begin{itemize}
+    \item Processing up to 10,000 parcels simultaneously
+    \item Handling multiple concurrent API requests
+    \item Scaling horizontally by adding API server instances
+    \item Orchestrator handling multiple concurrent planning jobs
+    \item Parallel execution of Environmental and Zoning agents
+    \item Generating multiple plans in parallel (if computational resources allow)
+\end{itemize}
+
+\subsection{NFR2: Compatibility}
+
+The system shall:
+\begin{itemize}
+    \item Support modern browsers (Chrome, Firefox, Safari, Edge)
+    \item Work on desktop and tablet devices
+    \item Support GeoJSON standard format
+    \item Integrate with standard GIS tools via GeoJSON export
+\end{itemize}
+
+\subsection{NFR3: Extensibility}
+
+The system architecture shall:
+\begin{itemize}
+    \item Support adding new environmental risk factors
+    \item Allow integration of additional AI models
+    \item Enable extension of RAG knowledge base
+    \item Support custom suitability scoring algorithms
+    \item Allow adding new agents to the orchestration workflow
+    \item Support custom optimization objectives in Spatial Agent
+    \item Enable integration of additional optimization algorithms
+\end{itemize}
+
+\section{Use Cases / Use Case Diagram}
+
+\subsection{Use Case Descriptions}
+
+\subsubsection{UC1: View Parcel Map}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} System is running and GeoJSON data is available
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User opens the web application
+        \item System loads map with default view
+        \item System fetches GeoJSON data from API
+        \item System renders parcels on map with risk-based coloring
+        \item User can zoom and pan to explore different areas
+    \end{enumerate}
+    \item \textbf{Postcondition:} Map is displayed with parcel data
+\end{itemize}
+
+\subsubsection{UC2: Analyze Parcel Suitability}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} Map is displayed with parcels
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User selects one or more parcels on the map
+        \item System sends parcel data to backend API
+        \item Backend computes suitability scores using AI agent
+        \item System displays suitability scores (residential, commercial, industrial, green)
+        \item User reviews scores and makes planning decisions
+    \end{enumerate}
+    \item \textbf{Postcondition:} Suitability scores are displayed for selected parcels
+\end{itemize}
+
+\subsubsection{UC3: Query Zoning Regulations}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} RAG system is initialized with zoning documents
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User opens zoning chat panel
+        \item User types a question about zoning regulations
+        \item System retrieves relevant documents from ChromaDB
+        \item System generates answer using OpenAI with retrieved context
+        \item System displays answer in chat interface
+    \end{enumerate}
+    \item \textbf{Postcondition:} Answer is displayed in chat history
+\end{itemize}
+
+\subsubsection{UC4: Generate Land-Use Plans}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} Parcels are loaded, suitability scores computed, and zoning information available
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User selects area of interest and specifies planning objectives
+        \item User submits planning request via Orchestrator API
+        \item Orchestrator calls Environmental Agent and Zoning Agent in parallel
+        \item Orchestrator merges outputs and sends to Spatial Agent
+        \item Spatial Agent generates multiple alternative plans using GA/NSGA-II
+        \item System displays plans in Plan Gallery with KPIs
+        \item User compares plans and selects preferred alternative
+    \end{enumerate}
+    \item \textbf{Postcondition:} Multiple optimized plans are generated and displayed
+\end{itemize}
+
+\subsubsection{UC5: Track Planning Job Progress}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} Planning job has been submitted
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User submits planning request and receives job ID
+        \item User queries job status via Orchestrator API
+        \item System returns current status (created, running, completed, failed)
+        \item System returns progress percentage and current step
+        \item User continues to check status until job completes
+        \item System returns generated plans when job completes
+    \end{enumerate}
+    \item \textbf{Postcondition:} User has visibility into job progress
+\end{itemize}
+
+\subsubsection{UC6: Compare Planning Alternatives}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} Multiple plans have been generated
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User opens Plan Gallery
+        \item System displays all generated plans with thumbnails
+        \item User views KPI comparison charts
+        \item User selects two plans to compare
+        \item System displays plan difference overlay on map
+        \item User analyzes differences and selects preferred plan
+    \end{enumerate}
+    \item \textbf{Postcondition:} User has compared plans and selected preferred alternative
+\end{itemize}
+
+\subsubsection{UC7: Export GeoJSON Data}
+
+\begin{itemize}
+    \item \textbf{Actor:} Urban Planner
+    \item \textbf{Precondition:} Parcels are loaded and analyzed, or plans are generated
+    \item \textbf{Main Flow:}
+    \begin{enumerate}
+        \item User selects parcels or plans to export
+        \item User clicks export button
+        \item System generates GeoJSON with suitability scores or plan data
+        \item System downloads GeoJSON file to user's device
+    \end{enumerate}
+    \item \textbf{Postcondition:} GeoJSON file is downloaded
+\end{itemize}
+
+\subsection{Use Case Diagram}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/use_case_updated.png}
+    \caption{Use Case Diagram for GeoVision System}
+    \label{fig:usecase-diagram}
+\end{figure}
+
+\section{Sequence Diagram / System Sequence Diagram}
+
+\subsection{Sequence Diagram: Parcel Suitability Analysis}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/updated_diagram-sequence.drawio.png}
+    \caption{Sequence Diagram: Parcel Suitability Analysis Flow}
+    \label{fig:sequence-diagram}
+\end{figure}
+
+The sequence diagram shows the interaction between User, Frontend (React), Backend API (FastAPI), Orchestrator Agent, Environmental Agent, Zoning Agent, and Spatial Agent when generating land-use plans:
+
+\begin{enumerate}
+    \item User submits planning request with objectives and constraints
+    \item Frontend sends request to Orchestrator API (\texttt{POST /orchestrator/plan})
+    \item Orchestrator creates job and returns job ID
+    \item Orchestrator calls Environmental Agent and Zoning Agent in parallel
+    \item Environmental Agent computes suitability scores
+    \item Zoning Agent retrieves zoning constraints and regulations
+    \item Orchestrator merges outputs from both agents
+    \item Orchestrator sends merged data to Spatial Agent
+    \item Spatial Agent generates multiple plans using GA/NSGA-II
+    \item Spatial Agent returns plans with KPIs to Orchestrator
+    \item Orchestrator updates job status to completed
+    \item Frontend polls job status (\texttt{GET /orchestrator/status/\{job\_id\}})
+    \item Frontend retrieves and displays plans in Plan Gallery
+    \item User compares plans and selects preferred alternative
+\end{enumerate}
+
+\section{Test Plan (Test Levels, Testing Techniques)}
+
+\subsection{Test Levels}
+
+\subsubsection{Unit Testing}
+
+\begin{itemize}
+    \item \textbf{Target:} Individual functions and components
+    \item \textbf{Coverage:}
+    \begin{itemize}
+        \item Feature extraction functions (attach\_features)
+        \item Suitability scoring logic
+        \item GeoJSON parsing and validation
+        \item API client methods
+        \item React component rendering
+    \end{itemize}
+    \item \textbf{Tools:} Jest (JavaScript), pytest (Python)
+    \item \textbf{Criteria:} 80\% code coverage minimum
+\end{itemize}
+
+\subsubsection{Integration Testing}
+
+\begin{itemize}
+    \item \textbf{Target:} API endpoints and frontend-backend integration
+    \item \textbf{Coverage:}
+    \begin{itemize}
+        \item POST /predict\_suitability endpoint
+        \item POST /rag/zoning/ask endpoint
+        \item POST /orchestrator/plan endpoint
+        \item GET /orchestrator/status/\{job\_id\} endpoint
+        \item POST /spatial/generate endpoint
+        \item GET /geojson/* endpoints
+        \item Frontend API client integration
+        \item Error handling and fallback mechanisms
+        \item Orchestrator job lifecycle management
+        \item Parallel agent execution
+    \end{itemize}
+    \item \textbf{Tools:} pytest with FastAPI TestClient, React Testing Library
+    \item \textbf{Criteria:} All API endpoints tested with valid and invalid inputs
+\end{itemize}
+
+\subsubsection{System Testing}
+
+\begin{itemize}
+    \item \textbf{Target:} End-to-end system functionality
+    \item \textbf{Coverage:}
+    \begin{itemize}
+        \item Complete user workflows (map loading, parcel selection, suitability analysis)
+        \item RAG chat functionality
+        \item Planning job submission and tracking
+        \item Multi-plan generation and comparison
+        \item GeoJSON export/import
+        \item Error scenarios and recovery
+        \item Orchestrator error handling and retries
+    \end{itemize}
+    \item \textbf{Tools:} Playwright or Cypress for E2E testing
+    \item \textbf{Criteria:} All functional requirements verified
+\end{itemize}
+
+\subsection{Testing Techniques}
+
+\subsubsection{Black Box Testing}
+
+\begin{itemize}
+    \item Test API endpoints with various input combinations
+    \item Test frontend components with different data scenarios
+    \item Test error handling with invalid inputs
+    \item Test boundary conditions (empty data, large datasets)
+    \item Test orchestrator with various agent failure scenarios
+    \item Test plan generation with different objective configurations
+    \item Test job lifecycle (creation, execution, completion, failure)
+\end{itemize}
+
+\subsubsection{White Box Testing}
+
+\begin{itemize}
+    \item Test all code paths in suitability scoring algorithm
+    \item Test feature extraction logic with different parcel formats
+    \item Test RAG retrieval and generation logic
+    \item Test orchestrator coordination logic
+    \item Test GA/NSGA-II algorithm correctness and convergence
+    \item Test plan generation with various constraints
+    \item Test error handling paths
+\end{itemize}
+
+\subsubsection{Performance Testing}
+
+\begin{itemize}
+    \item Load testing: Test API with 1000 concurrent requests
+    \item Stress testing: Test with large GeoJSON files (10,000+ parcels)
+    \item Response time testing: Verify < 2 second API response times for suitability, < 5 seconds for RAG, < 30 seconds for plan generation
+    \item Memory testing: Check for memory leaks in long-running sessions
+    \item Orchestrator throughput: Test handling multiple concurrent planning jobs
+    \item GA/NSGA-II performance: Test convergence time and solution quality with different problem sizes
+    \item Parallel agent execution: Verify efficient parallel execution of Environmental and Zoning agents
+\end{itemize}
+
+\section{Software Development Plan}
+
+\subsection{Development Methodology}
+
+The project follows an Agile development methodology with iterative sprints:
+
+\begin{itemize}
+    \item \textbf{Sprint Duration:} 2 weeks
+    \item \textbf{Sprint Planning:} Define user stories and tasks
+    \item \textbf{Daily Standups:} Team coordination and progress updates
+    \item \textbf{Sprint Review:} Demo completed features
+    \item \textbf{Sprint Retrospective:} Process improvement
+\end{itemize}
+
+\subsection{Technology Stack}
+
+\begin{itemize}
+    \item \textbf{Frontend:} React 18, TypeScript, Vite, Tailwind CSS, Leaflet
+    \item \textbf{Backend:} FastAPI, Python 3.12, Pydantic
+    \item \textbf{AI/ML:} XGBoost, scikit-learn, LangChain, ChromaDB, OpenAI
+    \item \textbf{Optimization:} DEAP (Distributed Evolutionary Algorithms in Python), pymoo (Multi-objective Optimization)
+    \item \textbf{Orchestration:} FastAPI background tasks, asyncio for parallel execution
+    \item \textbf{Data Format:} GeoJSON
+    \item \textbf{Development Tools:} Git, VS Code, Poetry (Python), npm (Node.js)
+\end{itemize}
+
+\subsection{Development Phases}
+
+\begin{enumerate}
+    \item \textbf{Phase 1:} Backend API development (Weeks 1-4)
+    \item \textbf{Phase 2:} Frontend UI development (Weeks 5-8)
+    \item \textbf{Phase 3:} AI agent integration (Weeks 9-12)
+    \begin{itemize}
+        \item Environmental Agent integration
+        \item Zoning RAG Agent integration
+        \item Orchestrator Agent development
+        \item Spatial Agent development with GA/NSGA-II
+    \end{itemize}
+    \item \textbf{Phase 4:} Testing and refinement (Weeks 13-16)
+    \begin{itemize}
+        \item Integration testing of orchestrator workflow
+        \item GA/NSGA-II algorithm tuning and validation
+        \item Plan gallery and comparison UI development
+        \item Performance optimization
+    \end{itemize}
+\end{enumerate}
+
+\section{Wireframes}
+
+\subsection{Home Page Wireframe}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.8\textwidth}{
+        \centering
+        \textbf{[TODO: Insert Home Page Wireframe]}
+        
+        The home page wireframe shows:
+        \begin{itemize}
+            \item Left sidebar with navigation
+            \item Center map panel with Leaflet map
+            \item Right panel with metrics and tools
+            \item Bottom status bar
+        \end{itemize}
+    }}
+    \caption{Home Page Wireframe}
+    \label{fig:wireframe-home}
+\end{figure}
+
+\subsection{Layers Page Wireframe}
+
+\begin{figure}[H]
+    \centering
+    \fbox{\parbox{0.8\textwidth}{
+        \centering
+        \textbf{[TODO: Insert Layers Page Wireframe]}
+        
+        The layers page wireframe shows:
+        \begin{itemize}
+            \item Map with multiple data layers
+            \item Layer toggle controls
+            \item Zoning chat panel
+            \item Parcel selection panel
+        \end{itemize}
+    }}
+    \caption{Layers Page Wireframe}
+    \label{fig:wireframe-layers}
+\end{figure}
+
+\section{UI Screens}
+
+\subsection{Home Page UI}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/homepageui.png}
+    \caption{Home Page UI Screen}
+    \label{fig:ui-home}
+\end{figure}
+
+The home page UI displays:
+\begin{itemize}
+    \item Interactive map with colored parcels
+    \item Metrics panel showing KPIs
+    \item Tools panel with layer controls
+    \item Navigation sidebar
+\end{itemize}
+
+\subsection{Layers Page UI}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/layerui.png}
+    \caption{Layers Page UI Screen}
+    \label{fig:ui-layers}
+\end{figure}
+
+The layers page UI displays:
+\begin{itemize}
+    \item Unified map with environmental and zoning layers
+    \item Zoning chat interface
+    \item Parcel details panel
+    \item Layer legend
+\end{itemize}
+
+\subsection{Zoning Chat UI}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/zoingagentui.png}
+    \caption{Zoning Chat UI Screen}
+    \label{fig:ui-chat}
+\end{figure}
+
+The zoning chat UI displays:
+\begin{itemize}
+    \item Chat message history
+    \item Input field for questions
+    \item Send button
+    \item Loading indicators
+\end{itemize}
+
+\section{Conclusion}
+
+This chapter has presented comprehensive software requirements specifications for GeoVision, including functional requirements, quality attributes, use cases, diagrams, test plans, development plan, and UI wireframes. The specifications provide a clear foundation for system design and implementation.
+
+

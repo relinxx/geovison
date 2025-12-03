@@ -1,0 +1,43 @@
+\chapter{Introduction}
+\label{sec:introduction}
+
+\section{Purpose of the Investigation}
+The purpose of this research is to design and develop an AI-driven, GeoJSON-first urban planning platform that integrates artificial intelligence and geographic information systems (GIS) for automated, data-informed city design and evaluation. The proposed system leverages generative, graph-based, and interpretable models to create intelligent, adaptive urban layouts while ensuring environmental sustainability and regulatory compliance.
+
+\section{Problem Being Investigated}
+Conventional urban planning workflows are fragmented, time-intensive, and rely heavily on manual GIS operations, heuristic zoning practices, and static simulation models. These methods struggle to handle the increasing complexity of modern urban environments, such as integrating multi-modal data (e.g., zoning laws, flood risk, accessibility) and generating optimized, context-aware plans.  
+This research addresses the problem of integrating these fragmented processes into a unified, intelligent pipeline—capable of automated land-use generation, multi-objective optimization, and environmental validation.
+
+\section{Background and Context}
+Recent advances in AI and GIS are rapidly converging toward intelligent, data-driven urban design. Three technological threads underpin this shift:
+\begin{enumerate}
+    \item \textbf{Learned Generative Models:} Methods such as GMAE (ECCV 2024) and CityGen (arXiv 2024) demonstrate how deep generative models can synthesize realistic, city-scale layouts based on contextual inputs like roads and topography.
+    \item \textbf{Graph-Based Surrogates:} Graph Neural Network (GNN) models, including FRIGATE (arXiv 2023) and Heterogeneous GNN Surrogates (Elsevier 2024), enable efficient and scalable evaluation of transport and traffic networks—replacing expensive simulation engines with learned approximations.
+    \item \textbf{Environmental and Accessibility Modeling:} Models such as FloodGenome (arXiv 2024) offer interpretable machine learning for environmental risk assessment, while open datasets like OpenStreetMap (2025) and Microsoft Buildings (2023–2025) provide large-scale geospatial foundations.
+\end{enumerate}
+These developments provide the building blocks for an integrated urban planning system that connects layout generation, simulation, and evaluation within a single AI-driven framework.
+
+\section{Thesis and General Approach}
+The central thesis of this work is that an AI + GIS integrated pipeline—combining generative, surrogate, and interpretable models—can produce intelligent, regulation-compliant, and environmentally aware land-use plans in a scalable and transparent manner.
+
+To achieve this, the proposed system adopts a modular architecture with the following components:
+\begin{itemize}
+    \item \textbf{Urban Layout Generator (Model-UL):} Generates block and parcel geometries using context-sensitive graph-based generative models (e.g., GMAE, CityGen).
+    \item \textbf{Land Use and Parcelization Model (Model-LU):} Allocates functional zones and land uses using constraint-aware GANs (e.g., CAIN-GAN, UDGAN).
+    \item \textbf{Simulation and Evaluation Module:} Employs GNN surrogates for real-time traffic, transport, and hydrology evaluation.
+    \item \textbf{Environmental Constraints Model:} Integrates interpretable ML techniques for flood risk and sustainability assessment.
+\end{itemize}
+Each module operates on a common GeoJSON schema, ensuring interoperability across PostGIS and other spatial databases.
+
+\section{Criteria for Success}
+The success of this research will be measured by:
+\begin{enumerate}
+    \item \textbf{Integration:} Demonstrating a unified workflow that connects generative design, simulation, and evaluation components.
+    \item \textbf{Performance:} Achieving efficient inference times for layout generation and environmental evaluation compared to traditional simulation-based approaches.
+    \item \textbf{Accuracy:} Ensuring that generated land-use plans comply with zoning and environmental constraints.
+    \item \textbf{Interpretability:} Providing explainable AI outputs, particularly for environmental risk and accessibility metrics.
+    \item \textbf{Scalability:} Supporting city-scale applications through modular, fragmented AI components that can operate independently or collaboratively.
+\end{enumerate}
+
+\section{Conclusion}
+This chapter introduced the motivation, context, and research objectives for developing an AI + GIS Integrated Urban Planning System. By bridging recent advancements in generative design, graph-based simulation, and interpretable environmental modeling, the proposed system aims to revolutionize urban planning workflows—transforming static, manual processes into dynamic, data-driven intelligence.

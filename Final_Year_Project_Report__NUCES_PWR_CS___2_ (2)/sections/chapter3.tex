@@ -1,0 +1,99 @@
+\chapter{Project Vision}
+\label{ch:vision}
+
+This chapter outlines the core vision for the \textbf{AI + GIS Integrated Land Use Planning System}. It defines the problem being solved, the project's objectives, its scope, constraints, and the key stakeholders involved.
+
+\section{Problem Statement}
+Traditional land-use planning is a slow, manual, and complex process. Planners must analyze multiple factors such as zoning laws, environmental risks, accessibility, and population density while manually drafting plans that satisfy various regulations. This manual approach makes it difficult to generate alternative scenarios or compare different plans quantitatively.
+
+As a result, planning cycles become time-consuming, error-prone, and less responsive to modern urban challenges. This project addresses the challenge of automating the generation of regulatory-compliant and data-driven land-use plans. The system aims to provide an integrated AI + GIS platform capable of producing optimized land-use configurations based on constraints such as zoning, flood risk, and population targets.
+
+\section{Business Opportunity}
+The \textbf{AI + GIS Integrated Land Use Planning System} provides a transformative opportunity for municipal governments, urban planning consultancies, and real estate developers. By automating the generation of land-use plans, the system offers a ``Land-Use Planning as a Service'' solution that can:
+
+\begin{itemize}
+    \item \textbf{Reduce Timelines:} Rapidly generate feasible land-use configurations based on input constraints.
+    \item \textbf{Optimize Planning:} Compare multiple AI-generated scenarios and select the one that best aligns with policy goals (e.g., maximizing green area, ensuring housing balance).
+    \item \textbf{Ensure Compliance:} Automatically enforce zoning and environmental constraints within every generated plan.
+    \item \textbf{Enable Data-Driven Decisions:} Quantitatively evaluate plans using built-in performance metrics such as land-use distribution and green space ratios.
+\end{itemize}
+
+This system transforms the planning process from a manual drafting task into an automated, intelligent, and evidence-based decision support system.
+
+\section{Objectives}
+The primary objectives of this project are to:
+
+\begin{enumerate}
+    \item \textbf{Generate Compliant Land-Use Plans:} Develop an AI model (Model-LU) capable of producing high-level, regulatory-compliant land-use plans based on structured GIS inputs and constraints.
+    \item \textbf{Implement a Fragmented AI Approach:} Use specialized sub-models for specific land-use components (e.g., residential, commercial, industrial, green zones) that coordinate to produce a coherent final plan.
+    \item \textbf{Enforce a GeoJSON-First Strategy:} Use GeoJSON as the canonical data exchange format for all modules, ensuring consistency, interoperability, and ease of visualization.
+    \item \textbf{Integrate Constraint-Based Optimization:} Use zoning laws, flood zones, and demographic targets as hard and soft constraints to guide plan generation.
+    \item \textbf{Provide Evaluation Metrics:} Implement automated assessment of generated plans using metrics such as land-use balance, green space per capita, and population density compliance.
+\end{enumerate}
+
+\section{Project Scope}
+The project scope defines the modules and functionalities needed to deliver an end-to-end land-use planning workflow.
+
+\subsection*{In Scope}
+\begin{itemize}
+    \item \textbf{Input \& Validation Service:} Module to ingest, validate, and normalize required inputs such as project boundary GeoJSON, CRS, population targets, and constraint layers (e.g., flood zones, soil data).
+    \item \textbf{Land Use Generator (Model-LU):} Core AI model that produces optimized, constraint-compliant land-use plans.
+    \item \textbf{Metrics \& Evaluation Module:} Calculates and reports quantitative metrics like land-use proportions, green area ratios, and zoning compliance levels.
+    \item \textbf{Coordinator \& Optimizer:} Module to balance conflicting constraints (e.g., housing vs. green space) using weighted optimization based on stakeholder inputs.
+    \item \textbf{Export Functionality:} Ability to export final land-use plans and evaluation reports as GeoJSON and PDF outputs.
+\end{itemize}
+
+\subsection*{Out of Scope}
+\begin{itemize}
+    \item \textbf{Urban Layout Generation:} The system will not generate detailed layouts (roads, parcels, or buildings).
+    \item \textbf{3D City Modeling:} Only 2D land-use outputs will be produced.
+    \item \textbf{Real-Time Urban Operations:} The system is for planning, not live city management.
+    \item \textbf{Training Foundation Models from Scratch:} Pre-trained or open datasets (e.g., OpenStreetMap) may be used, but no large foundation models will be built from zero.
+\end{itemize}
+
+\section{Constraints}
+The project operates under the following constraints:
+
+\begin{itemize}
+    \item \textbf{Data Format Constraint:} GeoJSON will serve as the primary format for all spatial data. All measurements will be normalized to metric units.
+    \item \textbf{Architectural Constraint:} The system follows the fragmented AI approach, with distinct components for different land-use categories.
+    \item \textbf{Input Requirement Constraint:} The system requires all key inputs (project area GeoJSON, CRS, population targets, zoning data, and environmental constraints) before execution.
+    \item \textbf{Project Constraints (FYP Context):}
+    \begin{itemize}
+        \item \textbf{Time:} Limited to the duration of FYP-1 and FYP-2.
+        \item \textbf{Resources:} Development limited to available university computing infrastructure.
+        \item \textbf{Technology:} Python-based stack (GeoPandas, PyTorch, FastAPI, PostGIS).
+    \end{itemize}
+\end{itemize}
+
+\section{Stakeholders Description}
+
+\subsection{Stakeholders Summary}
+\begin{itemize}
+    \item \textbf{Urban Planners (Primary Users):} Professionals responsible for creating and reviewing land-use plans at municipal or regional levels.
+    \item \textbf{Real Estate Developers (Secondary Users):} Entities that use generated land-use scenarios to assess site feasibility and potential development zones.
+    \item \textbf{GIS Analysts:} Specialists who manage, validate, and preprocess spatial datasets used by the system.
+    \item \textbf{Project Team (Students):} Developers responsible for designing, implementing, and testing the AI + GIS system.
+    \item \textbf{Project Supervisor(s):} Academic mentors overseeing the project’s progress, documentation, and outcomes.
+    \item \textbf{Citizens / Public:} Indirect stakeholders benefiting from better-planned, sustainable urban environments.
+\end{itemize}
+
+\subsection{Key High Level Goals and Problems of Stakeholders}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|p{3cm}|p{5cm}|p{6cm}|}
+\hline
+\textbf{Stakeholder} & \textbf{Key High-Level Goals} & \textbf{Key Problems (Addressed by This Project)} \\
+\hline
+Urban Planners & Develop efficient, compliant, and sustainable land-use plans. & Manual processes are slow, and it’s difficult to balance competing goals like density and green space. \\
+\hline
+Real Estate Developers & Assess site feasibility and maximize ROI within zoning limits. & Land-use analysis and regulatory validation are time-consuming and complex. \\
+\hline
+GIS Analysts & Ensure spatial data accuracy and consistency across layers. & Manual cleaning, CRS adjustments, and constraint integration are error-prone. \\
+\hline
+Project Supervisor(s) & Ensure project completion and research contribution. & Coordination between AI and GIS components and maintaining system robustness. \\
+\hline
+\end{tabular}
+\caption{Key Goals and Problems of Project Stakeholders}
+\end{table}

@@ -1,0 +1,199 @@
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{\numberline {1}Introduction}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}My Section}{1}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}My Subsection}{1}{subsection.1.1.1}%
+\contentsline {section}{\numberline {1.2}Purpose of the Investigation}{1}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Problem Being Investigated}{2}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Background and Context}{3}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Thesis and General Approach}{4}{section.1.5}%
+\contentsline {section}{\numberline {1.6}Criteria for Success}{5}{section.1.6}%
+\contentsline {section}{\numberline {1.7}Conclusion}{6}{section.1.7}%
+\contentsline {chapter}{\numberline {2}Review of Literature}{7}{chapter.2}%
+\contentsline {section}{\numberline {2.1}AI-Powered GIS Systems}{7}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Machine Learning for Environmental Risk Assessment}{8}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Retrieval-Augmented Generation (RAG)}{8}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Web-Based GIS Platforms}{9}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Urban Planning Decision Support Systems}{9}{section.2.5}%
+\contentsline {section}{\numberline {2.6}Integration of AI and GIS}{10}{section.2.6}%
+\contentsline {section}{\numberline {2.7}Evolutionary Algorithms for Land-Use Optimization}{10}{section.2.7}%
+\contentsline {section}{\numberline {2.8}Microservices Orchestration}{11}{section.2.8}%
+\contentsline {section}{\numberline {2.9}Research Gaps and Contributions}{11}{section.2.9}%
+\contentsline {section}{\numberline {2.10}Conclusion}{12}{section.2.10}%
+\contentsline {chapter}{\numberline {3}Project Vision}{13}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Problem Statement}{13}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Business Opportunity}{14}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Market Size and Growth}{14}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Target Customers}{14}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Competitive Advantage}{15}{subsection.3.2.3}%
+\contentsline {section}{\numberline {3.3}Objectives}{15}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Primary Objectives}{15}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Secondary Objectives}{16}{subsection.3.3.2}%
+\contentsline {section}{\numberline {3.4}Project Scope}{17}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}In-Scope Features}{17}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Out-of-Scope Features}{18}{subsection.3.4.2}%
+\contentsline {section}{\numberline {3.5}Constraints}{18}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Technical Constraints}{19}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Resource Constraints}{19}{subsection.3.5.2}%
+\contentsline {subsection}{\numberline {3.5.3}Regulatory Constraints}{20}{subsection.3.5.3}%
+\contentsline {section}{\numberline {3.6}Stakeholders Description}{20}{section.3.6}%
+\contentsline {subsection}{\numberline {3.6.1}Stakeholders Summary}{20}{subsection.3.6.1}%
+\contentsline {subsection}{\numberline {3.6.2}Key High Level Goals and Problems of Stakeholders}{21}{subsection.3.6.2}%
+\contentsline {subsubsection}{\numberline {3.6.2.1}Development Team Goals}{21}{subsubsection.3.6.2.1}%
+\contentsline {subsubsection}{\numberline {3.6.2.2}Supervisor Goals}{21}{subsubsection.3.6.2.2}%
+\contentsline {subsubsection}{\numberline {3.6.2.3}End User Goals}{21}{subsubsection.3.6.2.3}%
+\contentsline {subsubsection}{\numberline {3.6.2.4}Academic Institution Goals}{22}{subsubsection.3.6.2.4}%
+\contentsline {section}{\numberline {3.7}Conclusion}{22}{section.3.7}%
+\contentsline {chapter}{\numberline {4}Software Requirements Specifications}{23}{chapter.4}%
+\contentsline {section}{\numberline {4.1}List of Features}{23}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Functional Requirements}{24}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}FR1: Map Visualization}{24}{subsection.4.2.1}%
+\contentsline {subsection}{\numberline {4.2.2}FR2: Environmental Risk Assessment}{25}{subsection.4.2.2}%
+\contentsline {subsection}{\numberline {4.2.3}FR3: Suitability Scoring}{25}{subsection.4.2.3}%
+\contentsline {subsection}{\numberline {4.2.4}FR4: Parcel Interaction}{25}{subsection.4.2.4}%
+\contentsline {subsection}{\numberline {4.2.5}FR5: Zoning RAG Chat}{26}{subsection.4.2.5}%
+\contentsline {subsection}{\numberline {4.2.6}FR6: Orchestrator Agent}{26}{subsection.4.2.6}%
+\contentsline {subsection}{\numberline {4.2.7}FR7: Spatial Agent}{27}{subsection.4.2.7}%
+\contentsline {subsection}{\numberline {4.2.8}FR8: Plan Visualization and Comparison}{27}{subsection.4.2.8}%
+\contentsline {subsection}{\numberline {4.2.9}FR9: Data Management}{28}{subsection.4.2.9}%
+\contentsline {section}{\numberline {4.3}Quality Attributes}{28}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Performance}{28}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Reliability}{29}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Usability}{29}{subsection.4.3.3}%
+\contentsline {subsection}{\numberline {4.3.4}Maintainability}{29}{subsection.4.3.4}%
+\contentsline {subsection}{\numberline {4.3.5}Security}{30}{subsection.4.3.5}%
+\contentsline {section}{\numberline {4.4}Non-Functional Requirements}{30}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}NFR1: Scalability}{30}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}NFR2: Compatibility}{30}{subsection.4.4.2}%
+\contentsline {subsection}{\numberline {4.4.3}NFR3: Extensibility}{31}{subsection.4.4.3}%
+\contentsline {section}{\numberline {4.5}Use Cases / Use Case Diagram}{31}{section.4.5}%
+\contentsline {subsection}{\numberline {4.5.1}Use Case Descriptions}{31}{subsection.4.5.1}%
+\contentsline {subsubsection}{\numberline {4.5.1.1}UC1: View Parcel Map}{31}{subsubsection.4.5.1.1}%
+\contentsline {subsubsection}{\numberline {4.5.1.2}UC2: Analyze Parcel Suitability}{32}{subsubsection.4.5.1.2}%
+\contentsline {subsubsection}{\numberline {4.5.1.3}UC3: Query Zoning Regulations}{32}{subsubsection.4.5.1.3}%
+\contentsline {subsubsection}{\numberline {4.5.1.4}UC4: Generate Land-Use Plans}{33}{subsubsection.4.5.1.4}%
+\contentsline {subsubsection}{\numberline {4.5.1.5}UC5: Track Planning Job Progress}{33}{subsubsection.4.5.1.5}%
+\contentsline {subsubsection}{\numberline {4.5.1.6}UC6: Compare Planning Alternatives}{34}{subsubsection.4.5.1.6}%
+\contentsline {subsubsection}{\numberline {4.5.1.7}UC7: Export GeoJSON Data}{34}{subsubsection.4.5.1.7}%
+\contentsline {subsection}{\numberline {4.5.2}Use Case Diagram}{35}{subsection.4.5.2}%
+\contentsline {section}{\numberline {4.6}Sequence Diagram / System Sequence Diagram}{36}{section.4.6}%
+\contentsline {subsection}{\numberline {4.6.1}Sequence Diagram: Parcel Suitability Analysis}{36}{subsection.4.6.1}%
+\contentsline {section}{\numberline {4.7}Test Plan (Test Levels, Testing Techniques)}{37}{section.4.7}%
+\contentsline {subsection}{\numberline {4.7.1}Test Levels}{37}{subsection.4.7.1}%
+\contentsline {subsubsection}{\numberline {4.7.1.1}Unit Testing}{37}{subsubsection.4.7.1.1}%
+\contentsline {subsubsection}{\numberline {4.7.1.2}Integration Testing}{38}{subsubsection.4.7.1.2}%
+\contentsline {subsubsection}{\numberline {4.7.1.3}System Testing}{38}{subsubsection.4.7.1.3}%
+\contentsline {subsection}{\numberline {4.7.2}Testing Techniques}{39}{subsection.4.7.2}%
+\contentsline {subsubsection}{\numberline {4.7.2.1}Black Box Testing}{39}{subsubsection.4.7.2.1}%
+\contentsline {subsubsection}{\numberline {4.7.2.2}White Box Testing}{39}{subsubsection.4.7.2.2}%
+\contentsline {subsubsection}{\numberline {4.7.2.3}Performance Testing}{40}{subsubsection.4.7.2.3}%
+\contentsline {section}{\numberline {4.8}Software Development Plan}{40}{section.4.8}%
+\contentsline {subsection}{\numberline {4.8.1}Development Methodology}{40}{subsection.4.8.1}%
+\contentsline {subsection}{\numberline {4.8.2}Technology Stack}{41}{subsection.4.8.2}%
+\contentsline {subsection}{\numberline {4.8.3}Development Phases}{41}{subsection.4.8.3}%
+\contentsline {section}{\numberline {4.9}Wireframes}{42}{section.4.9}%
+\contentsline {subsection}{\numberline {4.9.1}Home Page Wireframe}{42}{subsection.4.9.1}%
+\contentsline {subsection}{\numberline {4.9.2}Layers Page Wireframe}{42}{subsection.4.9.2}%
+\contentsline {section}{\numberline {4.10}UI Screens}{43}{section.4.10}%
+\contentsline {subsection}{\numberline {4.10.1}Home Page UI}{43}{subsection.4.10.1}%
+\contentsline {subsection}{\numberline {4.10.2}Layers Page UI}{44}{subsection.4.10.2}%
+\contentsline {subsection}{\numberline {4.10.3}Zoning Chat UI}{45}{subsection.4.10.3}%
+\contentsline {section}{\numberline {4.11}Conclusion}{46}{section.4.11}%
+\contentsline {chapter}{\numberline {5}Iteration Plan}{47}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Iteration Overview}{47}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Phase Breakdown}{47}{section.5.2}%
+\contentsline {subsection}{\numberline {5.2.1}Phase 1: Backend Foundation (Weeks 1-4)}{47}{subsection.5.2.1}%
+\contentsline {subsection}{\numberline {5.2.2}Phase 2: Frontend UI Development (Weeks 5-8)}{48}{subsection.5.2.2}%
+\contentsline {subsection}{\numberline {5.2.3}Phase 3: AI Agent Integration (Weeks 9-12)}{49}{subsection.5.2.3}%
+\contentsline {subsection}{\numberline {5.2.4}Phase 4: Testing and Refinement (Weeks 13-16)}{51}{subsection.5.2.4}%
+\contentsline {section}{\numberline {5.3}Risk Management}{52}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Identified Risks}{52}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}Risk Mitigation Strategies}{53}{subsection.5.3.2}%
+\contentsline {section}{\numberline {5.4}Scheduling and Planning}{54}{section.5.4}%
+\contentsline {subsection}{\numberline {5.4.1}Gantt Chart}{54}{subsection.5.4.1}%
+\contentsline {subsection}{\numberline {5.4.2}Forecasting}{54}{subsection.5.4.2}%
+\contentsline {section}{\numberline {5.5}Team Distribution}{55}{section.5.5}%
+\contentsline {subsection}{\numberline {5.5.1}Team Roles}{55}{subsection.5.5.1}%
+\contentsline {subsection}{\numberline {5.5.2}Weekly Meeting Logs}{55}{subsection.5.5.2}%
+\contentsline {section}{\numberline {5.6}Individual Contributions}{57}{section.5.6}%
+\contentsline {subsection}{\numberline {5.6.1}Contribution Summary}{57}{subsection.5.6.1}%
+\contentsline {section}{\numberline {5.7}Conclusion}{57}{section.5.7}%
+\contentsline {chapter}{\numberline {6}Iteration 1}{59}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Domain Model / Class Diagram}{59}{section.6.1}%
+\contentsline {subsection}{\numberline {6.1.1}Domain Model}{59}{subsection.6.1.1}%
+\contentsline {subsection}{\numberline {6.1.2}Class Diagram}{60}{subsection.6.1.2}%
+\contentsline {section}{\numberline {6.2}Component Diagram}{62}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Layer Diagram}{63}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Structure Chart}{64}{section.6.4}%
+\contentsline {section}{\numberline {6.5}Flow Diagram}{66}{section.6.5}%
+\contentsline {section}{\numberline {6.6}Data Flow Diagram (DFD)}{68}{section.6.6}%
+\contentsline {section}{\numberline {6.7}Data Dictionary}{69}{section.6.7}%
+\contentsline {subsection}{\numberline {6.7.1}Parcel Data Structure}{69}{subsection.6.7.1}%
+\contentsline {subsection}{\numberline {6.7.2}Suitability Scores Data Structure}{70}{subsection.6.7.2}%
+\contentsline {subsection}{\numberline {6.7.3}RAG Query Data Structure}{70}{subsection.6.7.3}%
+\contentsline {section}{\numberline {6.8}Activity Diagram}{72}{section.6.8}%
+\contentsline {section}{\numberline {6.9}Network Automata / Graphs / State Machine}{73}{section.6.9}%
+\contentsline {subsection}{\numberline {6.9.1}State Machine: Parcel Selection}{73}{subsection.6.9.1}%
+\contentsline {subsection}{\numberline {6.9.2}State Machine: RAG Chat}{73}{subsection.6.9.2}%
+\contentsline {section}{\numberline {6.10}Call Graph / Sequence Diagram}{74}{section.6.10}%
+\contentsline {subsection}{\numberline {6.10.1}Call Graph: Suitability Analysis}{74}{subsection.6.10.1}%
+\contentsline {subsection}{\numberline {6.10.2}Sequence Diagram: RAG Query}{75}{subsection.6.10.2}%
+\contentsline {section}{\numberline {6.11}Interaction Overview Diagram}{75}{section.6.11}%
+\contentsline {section}{\numberline {6.12}Schema Design / ER Diagram}{76}{section.6.12}%
+\contentsline {section}{\numberline {6.13}Data Structure Design}{77}{section.6.13}%
+\contentsline {subsection}{\numberline {6.13.1}Feature Schema}{77}{subsection.6.13.1}%
+\contentsline {subsection}{\numberline {6.13.2}Parcel Feature Extraction}{77}{subsection.6.13.2}%
+\contentsline {subsection}{\numberline {6.13.3}Risk Score Lookup}{78}{subsection.6.13.3}%
+\contentsline {section}{\numberline {6.14}Algorithm Design}{79}{section.6.14}%
+\contentsline {subsection}{\numberline {6.14.1}Suitability Scoring Algorithm}{79}{subsection.6.14.1}%
+\contentsline {subsection}{\numberline {6.14.2}RAG Retrieval Algorithm}{80}{subsection.6.14.2}%
+\contentsline {subsection}{\numberline {6.14.3}GeoJSON Processing Algorithm}{80}{subsection.6.14.3}%
+\contentsline {subsection}{\numberline {6.14.4}Orchestrator Coordination Algorithm}{81}{subsection.6.14.4}%
+\contentsline {subsection}{\numberline {6.14.5}NSGA-II Multi-Objective Optimization Algorithm}{82}{subsection.6.14.5}%
+\contentsline {section}{\numberline {6.15}Development Phase}{82}{section.6.15}%
+\contentsline {subsection}{\numberline {6.15.1}Backend Development}{82}{subsection.6.15.1}%
+\contentsline {subsubsection}{\numberline {6.15.1.1}API Endpoints}{82}{subsubsection.6.15.1.1}%
+\contentsline {subsubsection}{\numberline {6.15.1.2}Environmental Agent}{83}{subsubsection.6.15.1.2}%
+\contentsline {subsection}{\numberline {6.15.2}Frontend Development}{84}{subsection.6.15.2}%
+\contentsline {subsubsection}{\numberline {6.15.2.1}Map Component}{84}{subsubsection.6.15.2.1}%
+\contentsline {subsubsection}{\numberline {6.15.2.2}RAG Chat Component}{85}{subsubsection.6.15.2.2}%
+\contentsline {subsection}{\numberline {6.15.3}Orchestrator Agent Development}{86}{subsection.6.15.3}%
+\contentsline {subsubsection}{\numberline {6.15.3.1}Orchestrator Agent Implementation}{86}{subsubsection.6.15.3.1}%
+\contentsline {subsubsection}{\numberline {6.15.3.2}Orchestrator API Endpoints}{90}{subsubsection.6.15.3.2}%
+\contentsline {subsection}{\numberline {6.15.4}Spatial Agent Development}{92}{subsection.6.15.4}%
+\contentsline {subsubsection}{\numberline {6.15.4.1}Spatial Agent Implementation}{92}{subsubsection.6.15.4.1}%
+\contentsline {subsection}{\numberline {6.15.5}RAG Service Development}{99}{subsection.6.15.5}%
+\contentsline {subsubsection}{\numberline {6.15.5.1}RAG Service Implementation}{99}{subsubsection.6.15.5.1}%
+\contentsline {section}{\numberline {6.16}Unit Test}{100}{section.6.16}%
+\contentsline {subsection}{\numberline {6.16.1}Backend Unit Tests}{100}{subsection.6.16.1}%
+\contentsline {subsection}{\numberline {6.16.2}Frontend Unit Tests}{101}{subsection.6.16.2}%
+\contentsline {section}{\numberline {6.17}Suites or Test Cases}{102}{section.6.17}%
+\contentsline {subsection}{\numberline {6.17.1}Test Suite: Backend API}{102}{subsection.6.17.1}%
+\contentsline {subsection}{\numberline {6.17.2}Test Suite: Frontend Components}{102}{subsection.6.17.2}%
+\contentsline {section}{\numberline {6.18}Maintainable Phase}{102}{section.6.18}%
+\contentsline {subsection}{\numberline {6.18.1}CI/CD}{102}{subsection.6.18.1}%
+\contentsline {subsubsection}{\numberline {6.18.1.1}GitHub Actions Workflow}{102}{subsubsection.6.18.1.1}%
+\contentsline {subsection}{\numberline {6.18.2}Deployment Diagram}{104}{subsection.6.18.2}%
+\contentsline {subsection}{\numberline {6.18.3}System-Level Test Suites / Test Cases}{104}{subsection.6.18.3}%
+\contentsline {subsubsection}{\numberline {6.18.3.1}End-to-End Test Scenarios}{104}{subsubsection.6.18.3.1}%
+\contentsline {subsection}{\numberline {6.18.4}SVN or GitHub (Optional)}{105}{subsection.6.18.4}%
+\contentsline {subsection}{\numberline {6.18.5}Configuration / Setup and Tool Manual (Optional)}{105}{subsection.6.18.5}%
+\contentsline {subsubsection}{\numberline {6.18.5.1}Backend Setup}{105}{subsubsection.6.18.5.1}%
+\contentsline {subsubsection}{\numberline {6.18.5.2}Frontend Setup}{106}{subsubsection.6.18.5.2}%
+\contentsline {section}{\numberline {6.19}Project Demo}{106}{section.6.19}%
+\contentsline {subsection}{\numberline {6.19.1}Demo Scenarios}{106}{subsection.6.19.1}%
+\contentsline {subsubsection}{\numberline {6.19.1.1}Scenario 1: Parcel Suitability Analysis}{106}{subsubsection.6.19.1.1}%
+\contentsline {subsubsection}{\numberline {6.19.1.2}Scenario 2: Zoning Regulation Query}{107}{subsubsection.6.19.1.2}%
+\contentsline {subsubsection}{\numberline {6.19.1.3}Scenario 3: Multi-layer Visualization}{107}{subsubsection.6.19.1.3}%
+\contentsline {subsection}{\numberline {6.19.2}Prototype Description}{107}{subsection.6.19.2}%
+\contentsline {section}{\numberline {6.20}Technical Issues and Resolutions}{108}{section.6.20}%
+\contentsline {subsection}{\numberline {6.20.1}Issue 1: Leaflet Icon Loading}{108}{subsection.6.20.1}%
+\contentsline {subsection}{\numberline {6.20.2}Issue 2: GeoJSON Loading Failures}{108}{subsection.6.20.2}%
+\contentsline {subsection}{\numberline {6.20.3}Issue 3: RAG Dependencies}{109}{subsection.6.20.3}%
+\contentsline {subsection}{\numberline {6.20.4}Issue 4: CORS Configuration}{109}{subsection.6.20.4}%
+\contentsline {subsection}{\numberline {6.20.5}Issue 5: React Leaflet Import Errors}{109}{subsection.6.20.5}%
+\contentsline {section}{\numberline {6.21}Efficiency and Performance}{110}{section.6.21}%
+\contentsline {subsection}{\numberline {6.21.1}Performance Metrics}{110}{subsection.6.21.1}%
+\contentsline {subsection}{\numberline {6.21.2}Optimization Techniques}{110}{subsection.6.21.2}%
+\contentsline {subsection}{\numberline {6.21.3}Scalability Considerations}{110}{subsection.6.21.3}%
+\contentsline {section}{\numberline {6.22}Conclusion}{111}{section.6.22}%
+\contentsline {chapter}{References}{114}{chapter*.1}%

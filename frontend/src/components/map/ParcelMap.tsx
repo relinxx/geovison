@@ -1,7 +1,21 @@
+import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useState } from 'react';
 import type { ParcelSuitabilityScores } from '../../types';
+import L from 'leaflet';
+
+// API base URL for backend fallback
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000';
+
+// Fix for Leaflet default icon issue with bundlers (Vite/Webpack)
+// This is a common problem where the icon paths don't resolve correctly
+// Delete the default icon and use CDN URLs
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
 
 interface ParcelMapProps {
   geoJsonUrl: string;
@@ -25,14 +39,69 @@ interface FeatureProperties {
 
 export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, onlyWithZoning = false, zoningProperty = 'ZONING_CODE', zoningExcludeValues = ['', 'UNKNOWN', null, undefined] }: ParcelMapProps) {
   const [data, setData] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(geoJsonUrl)
-      .then((res) => res.json())
-      .then((json) => setData(json))
-      .catch((err) => {
-        console.error('Failed to load parcels GeoJSON:', err);
-      });
+    setLoading(true);
+    setError(null);
+    
+    // Determine backend API endpoint based on the requested file
+    const getBackendEndpoint = (url: string): string | null => {
+      if (url.includes('parcels_env_risk_clipped')) {
+        return `${API_BASE_URL}/geojson/parcels_env_risk_clipped`;
+      } else if (url.includes('parcels_unified')) {
+        return `${API_BASE_URL}/geojson/parcels_unified`;
+      }
+      return null;
+    };
+
+    const backendEndpoint = getBackendEndpoint(geoJsonUrl);
+    
+    // Try static file first, then fallback to backend API
+    const tryLoad = async () => {
+      try {
+        // First attempt: try static file
+        const response = await fetch(geoJsonUrl);
+        if (response.ok) {
+          const json = await response.json();
+          setData(json);
+          setLoading(false);
+          return;
+        }
+        throw new Error(`Static file not found: ${response.status}`);
+      } catch (staticError) {
+        console.warn('Static file load failed, trying backend API:', staticError);
+        
+        // Fallback: try backend API
+        if (backendEndpoint) {
+          try {
+            const apiResponse = await fetch(backendEndpoint);
+            if (apiResponse.ok) {
+              const json = await apiResponse.json();
+              setData(json);
+              setLoading(false);
+              return;
+            }
+            throw new Error(`Backend API failed: ${apiResponse.status}`);
+          } catch (apiError) {
+            console.error('Backend API also failed:', apiError);
+            setError(
+              `Failed to load map data. Tried:\n` +
+              `1. Static file: ${geoJsonUrl}\n` +
+              `2. Backend API: ${backendEndpoint}\n\n` +
+              `Please ensure the backend is running or place the GeoJSON file in the public folder.`
+            );
+            setLoading(false);
+          }
+        } else {
+          setError(`Failed to load GeoJSON from ${geoJsonUrl}. No backend fallback available.`);
+          setLoading(false);
+        }
+      }
+    };
+
+    tryLoad();
   }, [geoJsonUrl]);
 
   const styleFeature = (feature: any) => {
@@ -85,7 +154,34 @@ export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, o
     };
   };
 
-  if (!data) return null;
+  // Show loading state
+  if (loading) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-[#0B1E39]">
+        <div className="text-center">
+          <div className="animate-pulse text-[#4FFFA7] mb-2">Loading map...</div>
+          <div className="text-sm text-[#D8E2F0]/60">Fetching GeoJSON data</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state
+  if (error || !data) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-[#0B1E39]">
+        <div className="text-center p-4">
+          <div className="text-red-400 mb-2">⚠️ Map Error</div>
+          <div className="text-sm text-[#D8E2F0]/80 mb-2">
+            {error || 'Failed to load map data'}
+          </div>
+          <div className="text-xs text-[#D8E2F0]/60">
+            URL: {geoJsonUrl}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Optionally filter features to only those with zoning info
   let renderData = data;
@@ -110,30 +206,33 @@ export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, o
   const center: [number, number] = [32.8, -117.0];
 
   return (
-    <MapContainer
-      center={center}
-      zoom={10}
-      style={{ width: '100%', height: '100%' }}
-      scrollWheelZoom={true}
-    >
-      <TileLayer
-        attribution='&copy; OpenStreetMap contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <GeoJSON
-        data={renderData}
-        style={styleFeature as any}
-        onEachFeature={(feature, layer) => {
-          const props: FeatureProperties = (feature.properties || {}) as FeatureProperties;
-          const apn = String(props.APN ?? '');
-          if (!apn) return;
-          layer.on('click', () => {
-            if (onParcelSelect) {
-              onParcelSelect(apn, props);
-            }
-          });
-        }}
-      />
-    </MapContainer>
+    <div className="w-full h-full" style={{ minHeight: '400px' }}>
+      <MapContainer
+        center={center}
+        zoom={10}
+        style={{ width: '100%', height: '100%', minHeight: '400px' }}
+        scrollWheelZoom={true}
+        className="z-0"
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <GeoJSON
+          data={renderData}
+          style={styleFeature as any}
+          onEachFeature={(feature, layer) => {
+            const props: FeatureProperties = (feature.properties || {}) as FeatureProperties;
+            const apn = String(props.APN ?? '');
+            if (!apn) return;
+            layer.on('click', () => {
+              if (onParcelSelect) {
+                onParcelSelect(apn, props);
+              }
+            });
+          }}
+        />
+      </MapContainer>
+    </div>
   );
 }

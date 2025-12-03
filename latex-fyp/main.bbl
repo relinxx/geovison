@@ -1,0 +1,112 @@
+\begin{thebibliography}{10}
+
+\bibitem{leaflet2011}
+Vladimir Agafonkin.
+\newblock Leaflet: An open-source javascript library for mobile-friendly
+  interactive maps, 2011.
+
+\bibitem{integration2022}
+K.~Anderson and L.~White.
+\newblock Integrating machine learning models with gis platforms.
+\newblock {\em GIScience and Remote Sensing}, 59:1023--1045, 2022.
+
+\bibitem{balling2003maximizing}
+R.~J. Balling, J.~T. Taber, M.~R. Brown, and K.~Day.
+\newblock Maximizing sustainability: A genetic algorithm approach to land-use
+  planning.
+\newblock {\em Journal of Urban Planning and Development}, 129(3):115--130,
+  2003.
+
+\bibitem{geojson2008}
+H.~Butler, M.~Daly, A.~Doyle, S.~Gillies, T.~Schaub, and S.~Hagen.
+\newblock The geojson format, 2008.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin.
+\newblock Xgboost: A scalable tree boosting system.
+\newblock {\em Proceedings of the 22nd ACM SIGKDD International Conference on
+  Knowledge Discovery and Data Mining}, pages 785--794, 2016.
+
+\bibitem{deb2002nsga}
+K.~Deb, A.~Pratap, S.~Agarwal, and T.~Meyarivan.
+\newblock A fast and elitist multiobjective genetic algorithm: Nsga-ii.
+\newblock {\em IEEE Transactions on Evolutionary Computation}, 6(2):182--197,
+  2002.
+
+\bibitem{langchain2023}
+LangChain Developers.
+\newblock Langchain: Building applications with llms, 2023.
+
+\bibitem{react2013}
+Facebook.
+\newblock React: A javascript library for building user interfaces, 2013.
+
+\bibitem{sustainability2021}
+M.~Green and P.~Taylor.
+\newblock Sustainable urban planning approaches.
+\newblock {\em Sustainability Journal}, 13(5):1--18, 2021.
+
+\bibitem{hohpe2004enterprise}
+G.~Hohpe and B.~Woolf.
+\newblock {\em Enterprise Integration Patterns: Designing, Building, and
+  Deploying Messaging Solutions}.
+\newblock Addison-Wesley Professional, 2004.
+
+\bibitem{fault2020detection}
+R.~Johnson and S.~Davis.
+\newblock Fault line detection using geospatial machine learning.
+\newblock {\em Geological Survey}, 28:45--62, 2020.
+
+\bibitem{lewis2020rag}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, V.~Karpukhin, N.~Goyal,
+  H.~K{\"u}ttler, M.~Lewis, W.~Yih, and S.~Riedel.
+\newblock Retrieval-augmented generation for knowledge-intensive nlp tasks.
+\newblock {\em Advances in Neural Information Processing Systems},
+  33:9459--9474, 2020.
+
+\bibitem{li2020ai}
+X.~Li and Y.~Zhang.
+\newblock Ai-enhanced gis for urban planning.
+\newblock {\em Geographic Information Systems}, 15:123--145, 2020.
+
+\bibitem{liu2012multi}
+X.~Liu, X.~Li, X.~Shi, K.~Huang, and Y.~Liu.
+\newblock Multi-objective optimization for sustainable land-use planning.
+\newblock {\em Computers, Environment and Urban Systems}, 36(6):553--563, 2012.
+
+\bibitem{orchestration2020}
+A.~Martinez and L.~Chen.
+\newblock Orchestration patterns for ai systems.
+\newblock {\em IEEE Software}, 37(4):45--52, 2020.
+
+\bibitem{newman2021building}
+S.~Newman.
+\newblock {\em Building Microservices: Designing Fine-Grained Systems}.
+\newblock O'Reilly Media, 2nd edition, 2021.
+
+\bibitem{flood2021risk}
+J.~Smith and K.~Brown.
+\newblock Machine learning for flood risk assessment.
+\newblock {\em Environmental Modeling and Software}, 142:105--120, 2021.
+
+\bibitem{chromadb2023}
+ChromaDB Team.
+\newblock Chromadb: The ai-native open-source embedding database, 2023.
+
+\bibitem{real2023time}
+R.~Thompson and J.~Lee.
+\newblock Real-time gis applications with ai integration.
+\newblock {\em Geospatial Technology Review}, 12:78--95, 2023.
+
+\bibitem{planning2020dss}
+A.~Wilson and C.~Martinez.
+\newblock Decision support systems in urban planning: A review.
+\newblock {\em Urban Planning Review}, 45:234--251, 2020.
+
+\bibitem{zhang2021deep}
+L.~Zhang and M.~Wang.
+\newblock Deep learning applications in gis: A comprehensive survey.
+\newblock {\em IEEE Transactions on Geoscience and Remote Sensing},
+  59(8):5678--5690, 2021.
+
+\end{thebibliography}

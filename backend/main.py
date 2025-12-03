@@ -1,8 +1,10 @@
+import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from agent.environment_agent.agent import SuitabilityAgent
@@ -72,6 +74,140 @@ class ZoningRagRequest(BaseModel):
 def health_check() -> dict:
     """Simple health check endpoint."""
     return {"status": "ok"}
+
+
+@app.get("/geojson/parcels_env_risk_clipped", tags=["geojson"])
+def get_parcels_env_risk_clipped() -> JSONResponse:
+    """
+    Serve the environmental risk parcels GeoJSON file.
+    
+    Tries multiple locations:
+    1. frontend/public/parcels_env_risk_clipped.geojson
+    2. backend/agent/environment_agent/data/outputs/parcels_env_risk_clipped.geojson
+    3. Returns sample data if neither exists
+    """
+    backend_dir = Path(__file__).resolve().parent
+    repo_root = backend_dir.parent
+    
+    # Try frontend public first
+    frontend_path = repo_root / "frontend" / "public" / "parcels_env_risk_clipped.geojson"
+    # Try backend agent output
+    backend_path = backend_dir / "agent" / "environment_agent" / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
+    
+    geojson_data = None
+    for path in [frontend_path, backend_path]:
+        if path.exists():
+            try:
+                with path.open("r", encoding="utf-8") as f:
+                    geojson_data = json.load(f)
+                return JSONResponse(content=geojson_data)
+            except Exception as e:
+                import logging
+                logging.warning(f"Failed to load {path}: {e}")
+                continue
+    
+    # Return sample data if file doesn't exist
+    return JSONResponse(content=_get_sample_env_risk_geojson())
+
+
+@app.get("/geojson/parcels_unified", tags=["geojson"])
+def get_parcels_unified() -> JSONResponse:
+    """
+    Serve the unified parcels GeoJSON file (environmental + zoning).
+    
+    Tries:
+    1. frontend/public/parcels_unified.geojson
+    2. Returns sample data if it doesn't exist
+    """
+    backend_dir = Path(__file__).resolve().parent
+    repo_root = backend_dir.parent
+    frontend_path = repo_root / "frontend" / "public" / "parcels_unified.geojson"
+    
+    if frontend_path.exists():
+        try:
+            with frontend_path.open("r", encoding="utf-8") as f:
+                geojson_data = json.load(f)
+            return JSONResponse(content=geojson_data)
+        except Exception as e:
+            import logging
+            logging.warning(f"Failed to load {frontend_path}: {e}")
+    
+    # Return sample data if file doesn't exist
+    return JSONResponse(content=_get_sample_unified_geojson())
+
+
+def _get_sample_env_risk_geojson() -> Dict[str, Any]:
+    """Generate sample environmental risk GeoJSON for development."""
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "APN": f"SAMPLE-{i:04d}",
+                    "xgb_risk_score": 10 + (i * 5) % 90,
+                    "rule_risk_score": 8 + (i * 4) % 85,
+                    "has_flood": i % 3 == 0,
+                    "has_fault": i % 5 == 0,
+                    "has_liquefaction": i % 7 == 0,
+                    "is_steep": i % 4 == 0,
+                    "is_fire_zone": i % 6 == 0,
+                    "in_esa": i % 8 == 0,
+                    "in_mscp": i % 9 == 0,
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)],
+                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001)],
+                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001) + 0.002],
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001) + 0.002],
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)]
+                    ]]
+                }
+            }
+            for i in range(50)  # 50 sample parcels
+        ]
+    }
+
+
+def _get_sample_unified_geojson() -> Dict[str, Any]:
+    """Generate sample unified GeoJSON (environmental + zoning) for development."""
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "properties": {
+                    "APN": f"SAMPLE-{i:04d}",
+                    "xgb_risk_score": 10 + (i * 5) % 90,
+                    "rule_risk_score": 8 + (i * 4) % 85,
+                    "has_flood": i % 3 == 0,
+                    "has_fault": i % 5 == 0,
+                    "has_liquefaction": i % 7 == 0,
+                    "is_steep": i % 4 == 0,
+                    "is_fire_zone": i % 6 == 0,
+                    "in_esa": i % 8 == 0,
+                    "in_mscp": i % 9 == 0,
+                    "ZONING_CODE": ["RS", "RM", "CN", "CG", "IG"][i % 5] if i % 3 != 0 else "UNKNOWN",
+                    "JURISDICTION": ["San Diego", "Chula Vista", "La Mesa"][i % 3],
+                    "MAX_HEIGHT": [35, 45, 60, 80, 100][i % 5],
+                    "MIN_LOT_SIZE": [5000, 7200, 10000, 15000][i % 4],
+                },
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)],
+                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001)],
+                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001) + 0.002],
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001) + 0.002],
+                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)]
+                    ]]
+                }
+            }
+            for i in range(50)  # 50 sample parcels
+        ]
+    }
 
 
 @app.post("/predict_suitability", tags=["suitability"])
@@ -185,16 +321,41 @@ def predict_suitability(request: ParcelRequest) -> dict:
 @app.post("/rag/zoning/ask", tags=["rag", "zoning"])
 def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     """
-    Placeholder Zoning RAG endpoint.
+    Zoning RAG endpoint.
 
     Accepts a question, optional APN, and optional parcel context (properties).
-    Returns a simple, deterministic response so the frontend chat UI works now.
+    Returns a response with zoning information using RAG (Retrieval-Augmented Generation).
 
-    When ready, replace this with a real RAG pipeline (Azure AI Search / OpenAI, etc.).
+    The system uses ChromaDB to retrieve relevant zoning documents and OpenAI to generate answers.
+    Falls back to basic response if RAG is not configured.
     """
+    import logging
+    logging.basicConfig(level=logging.INFO)
+    
     try:
+        logging.info(f"Received RAG request: question='{req.question}', apn={req.apn}")
+        
+        # Try to use RAG service
+        try:
+            from agent.zoning_agent.rag_service import get_rag_service
+            rag_service = get_rag_service()
+            
+            # Build parcel context from request
+            parcel_context = req.context or {}
+            if req.apn:
+                parcel_context["APN"] = req.apn
+            
+            # Generate response using RAG
+            answer = rag_service.generate_response(req.question, parcel_context)
+            
+            response = {"answer": answer}
+            logging.info(f"Returning RAG response: {len(answer)} characters")
+            return response
+            
+        except ImportError:
+            # RAG dependencies not available, use fallback
+            logging.warning("RAG service not available, using fallback response")
         ctx = req.context or {}
-        # Extract a few helpful fields if present
         zoning = ctx.get("ZONING_CODE") or ctx.get("ZONE_NAME") or "N/A"
         juris = ctx.get("JURISDICTION") or ctx.get("Name") or "N/A"
         gp = ctx.get("GP_LAND_USE") or ctx.get("GP_LU_DESC") or "N/A"
@@ -216,11 +377,15 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
             f"Min Lot Size: {lot}",
         ])
         answer_lines.append(
-            "Note: This is a placeholder response. The production RAG pipeline will retrieve and summarize official zoning/code references."
+                "\nNote: This is a fallback response. To enable full RAG functionality, install RAG dependencies and configure OpenAI API key."
         )
 
-        return {"answer": "\n".join(answer_lines)}
+            response = {"answer": "\n".join(answer_lines)}
+            logging.info(f"Returning fallback response: {len(response['answer'])} characters")
+            return response
+            
     except Exception as e:
+        logging.error(f"RAG error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"RAG error: {e}")
 
 

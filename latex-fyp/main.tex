@@ -1,0 +1,95 @@
+\documentclass{fast-nuces-bs}
+
+\usepackage{blindtext}
+\usepackage{mathptmx}% Times Roman font
+\usepackage[T1]{fontenc}
+\usepackage{lipsum} 
+\usepackage{sectsty}
+\usepackage{tikz-uml}
+\usepackage{titlesec}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+% Code listing style
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{green!60!black},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=5pt,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=4,
+    showstringspaces=false
+}
+
+% Information about the Thesis 
+% -----------------------------------------------------------------------------
+\department{Department of Computer Science}
+\faculty{Computer Science}
+\degreeyear{2025}
+\degreemonth{June}
+\degreename{Software Engineering}
+\campuscity{Peshawar}
+\authorone{Syed Muhammad Rehan}{22P-9145}
+\authortwo{Muhammad Taha Nafis}{22P-9299}
+\authorthree{Yousaf Maaz}{22P-9349}
+\supervisor{Mr. Fazl-e-Basit}
+\sessionduration{2022-2026}
+\directorname{Dr. Omar Usman Khan}
+\hodname{Dr. Qasim Jaan}
+\fypcoordinatorname{Riaz Nawab}
+\title{GeoVision: AI-Powered GIS Platform for Intelligent Land-Use Planning and Environmental Risk Assessment}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Document starts below this
+\begin{document}
+
+\begin{acknowledgements}
+We would like to express our sincere gratitude to our supervisor, Mr. Fazl-e-Basit, for his invaluable guidance, support, and encouragement throughout this project. His expertise and insights have been instrumental in shaping this research.
+
+We are also grateful to the Department of Computer Science at FAST-NUCES Peshawar for providing the necessary resources and infrastructure. Special thanks to our families and friends for their unwavering support and understanding during this journey.
+
+Finally, we acknowledge the open-source community and the developers of the technologies we used, including React, FastAPI, Leaflet, and the various AI/ML libraries that made this project possible.
+\end{acknowledgements}
+
+\begin{abstract}
+Urban planning today faces increasing complexity due to growing data availability, environmental challenges, and the limitations of manual, fragmented workflows. Traditional GIS-based design and simulation systems are time-consuming, difficult to integrate, and incapable of adapting dynamically to contextual data. This research proposes GeoVision, an AI-powered GIS platform that integrates machine learning models with geographic information systems for intelligent land-use planning and environmental risk assessment.
+
+The system combines five core modules: (1) an Orchestrator Agent that coordinates planning requests and manages the workflow between agents, (2) an Environmental Suitability Agent that evaluates parcels using pre-trained XGBoost models and rule-based risk assessment, (3) a Zoning Agent with RAG (Retrieval-Augmented Generation) capabilities for answering zoning-related questions using LangChain and ChromaDB, (4) a Spatial Agent that generates multiple alternative land-use plans using Genetic Algorithms (GA) and NSGA-II multi-objective optimization, and (5) a unified web dashboard built with React and TypeScript that visualizes GeoJSON parcel data on interactive Leaflet maps.
+
+The platform provides real-time suitability scoring for residential, commercial, industrial, and green space allocations, integrates environmental risk factors (flood zones, fault lines, liquefaction, fire zones, ESA, MSCP), offers an intelligent chat interface for zoning regulation queries, and generates optimized land-use plans through evolutionary algorithms. The system architecture follows a microservices pattern with a FastAPI backend and React frontend, ensuring scalability and maintainability. The Orchestrator Agent manages job lifecycle, progress tracking, and coordinates between agents, while the Spatial Agent produces diverse, equally optimized planning alternatives for decision-makers.
+
+Key achievements include successful integration of AI models with GIS data, implementation of a RAG pipeline for document retrieval, development of a responsive web interface, creation of a comprehensive API for parcel analysis, implementation of an orchestration layer for coordinating multiple agents, and development of a multi-objective optimization engine for generating alternative land-use plans. The system demonstrates practical applicability in urban planning workflows, providing planners with data-driven insights, multiple planning alternatives, and intelligent coordination between environmental assessment, regulatory compliance, and spatial optimization for sustainable development decisions.
+
+The success criteria emphasize integration, scalability, accuracy, and interpretability. The resulting system provides an intelligent, data-driven alternative to conventional planning workflows—enabling faster, more sustainable, and explainable urban design.
+\end{abstract}
+
+% Include all chapters
+\include{chapters/chapter1}
+\include{chapters/chapter2}
+\include{chapters/chapter3}
+\include{chapters/chapter4}
+\include{chapters/chapter5}
+\include{chapters/chapter6}
+
+\bibliographystyle{plain}
+\bibliography{references} 
+\addcontentsline{toc}{chapter}{References} 
+
+\end{document}
+

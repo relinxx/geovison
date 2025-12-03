@@ -1,0 +1,77 @@
+\chapter{Review of Literature}
+\label{ch:lit-review}
+
+\section{Introduction}
+A literature review serves as a survey of scholarly sources on a specific topic, providing a critical overview of current knowledge and identifying relevant theories, methods, and gaps in existing research.
+This review examines the state-of-the-art in artificial intelligence for geographic information systems (GIS) and urban planning, directly supporting the development of the \textbf{GeoVision} platform. The project's goal is to create an AI-powered system that helps planners generate intelligent, optimized land-use plans. This is achieved through a multi-agent architecture where specialized AI agents---a \textbf{Zoning Agent}, an \textbf{Environmental Agent}, and a \textbf{Land Use Generator}---are coordinated by a central \textbf{Orchestrator} to analyze complex inputs and produce a validated plan.
+
+The literature is organized into four key themes that align with this agent-based architecture:
+\begin{enumerate}
+    \item \textbf{High-Level Architecture (Geo-LLMs and Agents):} Literature supporting the AI Orchestrator's role in understanding geospatial tasks and coordinating other agents.
+    \item \textbf{The Zoning Agent (Legal RAG):} Research focused on parsing and understanding legal and regulatory documents (like zoning laws) to enforce constraints.
+    \item \textbf{The Environmental Agent (GIS \& Risk Analysis):} Papers detailing methodologies for analyzing environmental constraints, with a specific focus on flood risk modeling.
+    \item \textbf{The Land Use Generator (Simulation \& Optimization):} Research on generative models and simulation platforms for producing and evaluating optimized land-use scenarios.
+\end{enumerate}
+
+\section{Body: Critical Review of Sources}
+
+\subsection{High-Level Architecture: Geo-LLMs and Agent-Based Orchestration}
+The project's core is the AI Orchestrator, which must interpret the planner's goals and coordinate the other specialized agents. Recent research into Geospatial Large Language Models (Geo-LLMs) validates this approach.
+
+\begin{itemize}
+    \item The concept of \textbf{CityGPT} (Feng et al., 2024) demonstrates that LLMs can be tailored for urban spatial cognition, providing a foundation for an orchestrator that understands urban-specific queries.
+    \item This idea is practically implemented by \textbf{GeoGPT} (Zhang et al., 2023), which presents an agent-based system that ``chains LLMs with GIS tools to autonomously perform geospatial tasks.'' This architecture is foundational for GeoVision's Orchestrator, which must intelligently call the Environmental and Zoning agents.
+    \item Furthermore, \textbf{OmniGeo} (Yuan et al., 2025) validates the need for multimodal models that can integrate diverse data types like text, satellite imagery, and spatial metadata, which is crucial for GeoVision's agents to work holistically.
+\end{itemize}
+
+\subsection{The Zoning Agent: Legal RAG and Constraint Enforcement}
+A core task of GeoVision is to move beyond simple GIS layers and enforce complex, text-based zoning laws. The Zoning Agent is responsible for this, requiring it to read, understand, and apply legal documents.
+
+\begin{itemize}
+    \item The technology for this is Retrieval-Augmented Generation (RAG). \textbf{LawPal} (Panchal et al., 2025) serves as a direct case study, demonstrating a RAG-based system for legal Q\&A that uses a FAISS vector store, precisely the stack proposed for GeoVision's Zoning Agent.
+\end{itemize}
+
+\subsection{The Environmental Agent: GIS and Risk Analysis}
+The Environmental Agent is responsible for analyzing physical constraints from GIS data, with a primary focus on flood risk---a critical factor in Pakistani urban planning.
+
+\begin{itemize}
+    \item A highly relevant case study, ``\textbf{Sentinel-1-based analysis of the severe flood over Pakistan}'' (Roth et al., 2023), directly demonstrates this exact task in the project's specific geographic and environmental context, justifying the chosen methodology and data source.
+\end{itemize}
+
+\subsection{The Land Use Generator: Simulation and Generative Optimization}
+Finally, the Land Use Generator (\textbf{Model-LU}) must synthesize all constraints from the other agents to produce and evaluate an optimized land-use plan.
+
+\begin{itemize}
+    \item The foundational framework for evaluating such plans is represented by \textbf{UrbanSim} (Waddell, 2002), an established microsimulation platform for modeling land use and environmental planning. This validates the core evaluation problem Model-LU's outputs will feed into.
+    \item The underlying generative technology is detailed in ``\textbf{Generative AI for Urban Planning}'' (Wang et al., 2025), which uses Stable Diffusion + ControlNet. This ControlNet mechanism is key for GeoVision. The outputs from the Zoning Agent and Environmental Agent (risk maps, compliance flags) serve as the ``control'' inputs that condition and steer the generative model, ensuring the final land-use plan is compliant and resilient.
+\end{itemize}
+
+\section{Tabular Analysis of Research Papers}
+
+\begin{table}[H]
+\centering
+\caption{Summary of Key Research Papers Relevant to the GeoVision Project}
+\label{tab:lit-summary}
+\begin{tabular}{|p{4.5cm}|p{2.5cm}|p{3.5cm}|p{4.5cm}|}
+\hline
+\textbf{Paper Title} & \textbf{Authors / Year} & \textbf{Core Topic} & \textbf{Relevance to Project} \\ \hline
+CityGPT & Feng et al., 2024 & Geo-LLM / Regulations & Validates the core concept of an LLM specialized for urban spatial understanding. \\ \hline
+GeoGPT & Zhang et al., 2023 & Geo-LLM / GIS Agent & Provides the agent-based architecture for the `AI Orchestrator` chaining GIS tools. \\ \hline
+OmniGeo & Yuan et al., 2025 & Multimodal Geo-LLM & Validates using models that combine text, satellite imagery, and metadata, key for all agents. \\ \hline
+LawPal & Panchal et al., 2025 & Legal RAG / Case Study & Provides the exact RAG + FAISS tech stack for the `Zoning Agent`. \\ \hline
+Generative AI for Urban Planning (Diffusion) & Wang et al., 2025 & Diffusion / ControlNet & Provides the ControlNet mechanism, the key tech for enforcing agent-based constraints. \\ \hline
+Sentinel-1 Flood (Pakistan) & Roth et al., 2023 & Flood EO / Case Study & Crucial: A direct case study of the `Environmental Agent`'s task (flood mapping) in Pakistan. \\ \hline
+UrbanSim & Waddell, 2002 & Land-Use / Simulation & Foundational platform for land-use simulation, defining Model-LU's core evaluation problem. \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+This review of 7 state-of-the-art papers confirms that the components required for the GeoVision platform are available in current research. The literature shows a clear convergence of technologies:
+\begin{enumerate}
+    \item \textbf{Orchestration:} LLMs are being adapted for high-level geospatial reasoning and agent-based task coordination (GeoGPT, CityGPT, OmniGeo).
+    \item \textbf{Constraint Enforcement:} RAG-based agent systems are a proven method for parsing and auditing complex legal documents (LawPal).
+    \item \textbf{Environmental Analysis:} Robust and highly accurate workflows exist for environmental modeling, particularly for flood risk in Pakistan using Sentinel-1 data (Roth et al.).
+    \item \textbf{Generative Optimization:} Generative models using ControlNet can synthesize outputs based on constraints, and platforms like UrbanSim provide a basis for evaluating these plans.
+\end{enumerate}
+
+The primary gap identified is not in the individual components, but in their integration. Few, if any, existing systems assemble all these parts into a single, end-to-end workflow---connecting a legal RAG agent with a GIS risk agent and using both to control a generative land-use model. \textbf{GeoVision} directly addresses this integration gap, aiming to build a coherent, multi-agent system from these state-of-the-art, but currently disparate, research fields.

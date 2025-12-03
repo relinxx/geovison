@@ -1,0 +1,218 @@
+\chapter{Project Vision}
+\label{sec:project-vision}
+
+This chapter presents the project vision, including problem statement, business opportunity, objectives, scope, constraints, and stakeholder analysis.
+
+\section{Problem Statement}
+
+Urban planning is a complex process that requires careful consideration of multiple factors including environmental constraints, zoning regulations, population density, infrastructure availability, and economic viability. Traditional planning workflows face several critical challenges:
+
+\begin{enumerate}
+    \item \textbf{Fragmented Data Sources:} Planning data exists across multiple systems and formats, making it difficult to get a unified view of land suitability and constraints.
+    \item \textbf{Manual Analysis:} Current workflows require extensive manual analysis of environmental factors, zoning regulations, and suitability metrics, which is time-consuming and error-prone.
+    \item \textbf{Lack of Real-time Insights:} Traditional tools do not provide real-time suitability scoring or interactive exploration of planning scenarios, limiting the ability to quickly evaluate alternatives.
+    \item \textbf{Knowledge Access Barriers:} Zoning regulations and planning documents are difficult to search and query, requiring extensive manual review to find relevant information.
+    \item \textbf{Integration Challenges:} GIS tools, AI models, and planning workflows operate independently, requiring manual data transfer and coordination between different systems.
+\end{enumerate}
+
+These challenges result in slower decision-making, increased costs, and reduced ability to explore multiple planning scenarios. There is a clear need for an integrated platform that combines data analysis, AI inference, and interactive visualization to support intelligent land-use planning decisions.
+
+\section{Business Opportunity}
+
+The urban planning software market is growing rapidly, driven by increasing urbanization, environmental concerns, and the need for data-driven decision-making. Key market opportunities include:
+
+\subsection{Market Size and Growth}
+
+The global urban planning software market is projected to grow significantly, driven by:
+\begin{itemize}
+    \item Increasing urbanization rates worldwide
+    \item Growing emphasis on sustainable development
+    \item Government initiatives for smart city development
+    \item Need for efficient land-use planning tools
+\end{itemize}
+
+\subsection{Target Customers}
+
+Primary target customers include:
+\begin{itemize}
+    \item \textbf{Urban Planning Departments:} Municipal and regional planning agencies that need tools for land-use analysis and decision support
+    \item \textbf{Consulting Firms:} Planning consultants who need efficient tools for client projects
+    \item \textbf{Real Estate Developers:} Developers who need to evaluate land suitability and regulatory compliance
+    \item \textbf{Environmental Agencies:} Organizations focused on environmental impact assessment and sustainable development
+\end{itemize}
+
+\subsection{Competitive Advantage}
+
+GeoVision offers several competitive advantages:
+\begin{itemize}
+    \item \textbf{AI Integration:} Built-in machine learning models for environmental risk assessment
+    \item \textbf{RAG Capabilities:} Intelligent querying of zoning regulations using RAG
+    \item \textbf{Web-based Platform:} Accessible through web browsers without complex installation
+    \item \textbf{Open Architecture:} Extensible platform that can integrate with existing GIS systems
+    \item \textbf{Real-time Analysis:} Fast suitability scoring and interactive visualization
+\end{itemize}
+
+\section{Objectives}
+
+The project has the following primary and secondary objectives:
+
+\subsection{Primary Objectives}
+
+\begin{enumerate}
+    \item Develop an integrated AI-powered GIS platform for land-use planning and environmental risk assessment
+    \item Implement an Orchestrator Agent that coordinates planning requests, manages job lifecycle, and orchestrates multiple AI agents
+    \item Implement an Environmental Suitability Agent that provides real-time suitability scores for different land-use types
+    \item Create a Zoning RAG Agent that enables intelligent querying of zoning regulations and planning documents
+    \item Implement a Spatial Agent that generates multiple alternative land-use plans using Genetic Algorithms and NSGA-II optimization
+    \item Build a web-based dashboard with interactive map visualization, plan gallery, KPI comparison, and real-time analysis capabilities
+    \item Design and implement a RESTful API that integrates frontend, backend, orchestrator, and all AI agents
+\end{enumerate}
+
+\subsection{Secondary Objectives}
+
+\begin{enumerate}
+    \item Ensure the platform is scalable and can handle city-scale datasets
+    \item Provide interpretable AI outputs with clear explanations of suitability scores and plan KPIs
+    \item Generate diverse, high-quality planning alternatives that balance multiple objectives
+    \item Implement robust job orchestration with progress tracking, error handling, and retry mechanisms
+    \item Create comprehensive documentation and user guides
+    \item Design an extensible architecture that supports future enhancements and additional agents
+    \item Ensure the platform follows best practices for software engineering and security
+    \item Optimize evolutionary algorithms for efficient plan generation on large-scale datasets
+\end{enumerate}
+
+\section{Project Scope}
+
+\subsection{In-Scope Features}
+
+The project includes the following features:
+
+\begin{itemize}
+    \item \textbf{Orchestrator Agent:} Central coordinator that receives planning requests, manages job lifecycle and progress tracking, calls Environmental and Zoning agents in parallel, merges outputs, and sends data to Spatial Agent
+    \item \textbf{Environmental Risk Assessment:} Evaluation of parcels based on flood zones, fault lines, liquefaction risk, fire zones, ESA (Environmentally Sensitive Areas), and MSCP (Multiple Species Conservation Program) areas
+    \item \textbf{Suitability Scoring:} Real-time scoring for residential, commercial, industrial, and green space allocations
+    \item \textbf{Zoning RAG Chat:} Intelligent chat interface for querying zoning regulations using RAG
+    \item \textbf{Multi-Plan Generation:} Spatial Agent generates multiple alternative land-use plans using GA/NSGA-II optimization with diverse, equally optimized solutions
+    \item \textbf{Plan Gallery:} UI component for viewing and comparing multiple planning alternatives
+    \item \textbf{KPI Comparison:} Charts and metrics for comparing plan performance across objectives
+    \item \textbf{Interactive Map Visualization:} Web-based map interface using Leaflet for visualizing GeoJSON parcel data, plan overlays, and plan differences
+    \item \textbf{REST API:} FastAPI-based backend API for serving GeoJSON data, processing analysis requests, orchestrating agents, and generating plans
+    \item \textbf{GeoJSON Support:} Full support for GeoJSON format for data exchange and visualization
+    \item \textbf{Job Management:} APIs for submitting planning jobs, tracking progress, and retrieving results
+\end{itemize}
+
+\subsection{Out-of-Scope Features}
+
+The following features are explicitly out of scope for this project:
+
+\begin{itemize}
+    \item \textbf{Database Persistence:} While the system can work with GeoJSON files, persistent database storage for job history and plan archives is not included
+    \item \textbf{User Authentication:} User management and authentication are not included in the initial version
+    \item \textbf{Mobile Applications:} Native mobile apps are not included, though the web interface is responsive
+    \item \textbf{3D Visualization:} Three-dimensional visualization capabilities are not included
+    \item \textbf{Real-time Collaboration:} Multi-user collaboration features are not included
+    \item \textbf{Distributed Computing:} While the system supports parallel agent execution, distributed computing across multiple servers is not included
+    \item \textbf{Advanced Constraint Handling:} Complex constraint programming beyond basic zoning and environmental constraints is not included
+    \item \textbf{Plan Execution:} The system generates plans but does not execute or implement them automatically
+\end{itemize}
+
+\section{Constraints}
+
+The project operates under several constraints:
+
+\subsection{Technical Constraints}
+
+\begin{itemize}
+    \item \textbf{Technology Stack:} Must use web-based technologies (React, FastAPI) for accessibility
+    \item \textbf{Data Format:} Must support GeoJSON format for interoperability
+    \item \textbf{Performance:} API responses must be fast enough for interactive use (< 2 seconds for suitability scoring, < 5 seconds for RAG queries, < 30 seconds for plan generation)
+    \item \textbf{Orchestration Performance:} Orchestrator must handle concurrent agent calls efficiently with minimal overhead
+    \item \textbf{Optimization Time:} Plan generation must complete within reasonable time (< 30 seconds for small areas, < 5 minutes for city-scale)
+    \item \textbf{Browser Compatibility:} Must work on modern browsers (Chrome, Firefox, Safari, Edge)
+    \item \textbf{API Dependencies:} Relies on external services (OpenAI for RAG, map tiles from OpenStreetMap)
+    \item \textbf{Algorithm Constraints:} GA/NSGA-II must converge to feasible solutions within iteration limits
+\end{itemize}
+
+\subsection{Resource Constraints}
+
+\begin{itemize}
+    \item \textbf{Development Time:} Limited to one academic year for development
+    \item \textbf{Team Size:} Three team members
+    \item \textbf{Budget:} Limited budget for external services (OpenAI API, cloud hosting)
+    \item \textbf{Data Availability:} Depends on availability of geospatial datasets
+    \item \textbf{Computational Resources:} GA/NSGA-II optimization requires computational resources for large-scale problems
+    \item \textbf{Algorithm Tuning:} Evolutionary algorithms require parameter tuning which is time-intensive
+\end{itemize}
+
+\subsection{Regulatory Constraints}
+
+\begin{itemize}
+    \item \textbf{Data Privacy:} Must comply with data privacy regulations when handling geospatial data
+    \item \textbf{Open Source:} Some components must be open source for academic purposes
+    \item \textbf{Licensing:} Must respect licenses of third-party libraries and tools
+\end{itemize}
+
+\section{Stakeholders Description}
+
+\subsection{Stakeholders Summary}
+
+The project involves several key stakeholders:
+
+\begin{enumerate}
+    \item \textbf{Development Team:} Three students responsible for design, development, and testing
+    \item \textbf{Supervisor:} Academic supervisor providing guidance and oversight
+    \item \textbf{End Users:} Urban planners, consultants, and developers who will use the platform
+    \item \textbf{Academic Institution:} FAST-NUCES providing resources and evaluation
+    \item \textbf{Open Source Community:} Potential contributors and users of the open-source platform
+    \item \textbf{Data Providers:} Organizations providing geospatial datasets (SanGIS, government agencies)
+\end{enumerate}
+
+\subsection{Key High Level Goals and Problems of Stakeholders}
+
+\subsubsection{Development Team Goals}
+
+\begin{itemize}
+    \item \textbf{Goal:} Deliver a functional, well-documented platform that demonstrates integration of AI and GIS
+    \item \textbf{Problem:} Balancing feature completeness with development time constraints
+    \item \textbf{Goal:} Learn and apply modern software engineering practices
+    \item \textbf{Problem:} Managing complexity of integrating multiple technologies
+\end{itemize}
+
+\subsubsection{Supervisor Goals}
+
+\begin{itemize}
+    \item \textbf{Goal:} Ensure project meets academic standards and learning objectives
+    \item \textbf{Problem:} Providing guidance while allowing team autonomy
+    \item \textbf{Goal:} Evaluate project quality and student learning outcomes
+    \item \textbf{Problem:} Assessing both technical and academic aspects
+\end{itemize}
+
+\subsubsection{End User Goals}
+
+\begin{itemize}
+    \item \textbf{Goal:} Access tools that simplify land-use analysis and decision-making
+    \item \textbf{Problem:} Learning curve for new tools and interfaces
+    \item \textbf{Goal:} Get accurate, reliable suitability scores and risk assessments
+    \item \textbf{Problem:} Trust in AI-generated recommendations
+    \item \textbf{Goal:} Query zoning regulations efficiently without manual document review
+    \item \textbf{Problem:} Ensuring RAG responses are accurate and relevant
+    \item \textbf{Goal:} Generate multiple optimized planning alternatives automatically
+    \item \textbf{Problem:} Understanding and comparing different plan alternatives
+    \item \textbf{Goal:} Track progress of long-running planning jobs
+    \item \textbf{Problem:} Ensuring orchestration is reliable and provides clear status updates
+\end{itemize}
+
+\subsubsection{Academic Institution Goals}
+
+\begin{itemize}
+    \item \textbf{Goal:} Demonstrate quality of education and student capabilities
+    \item \textbf{Problem:} Ensuring projects meet industry standards
+    \item \textbf{Goal:} Contribute to research and knowledge in AI/GIS integration
+    \item \textbf{Problem:} Balancing academic rigor with practical applicability
+\end{itemize}
+
+\section{Conclusion}
+
+This chapter has presented the project vision, including the problem statement, business opportunity, objectives, scope, constraints, and stakeholder analysis. The project aims to address real challenges in urban planning by providing an integrated AI-powered platform that combines environmental risk assessment, suitability scoring, and intelligent regulatory querying in a user-friendly web interface.
+
+

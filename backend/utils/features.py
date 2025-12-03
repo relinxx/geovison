@@ -13,7 +13,7 @@ with _SCHEMA_PATH.open() as f:
 
 def attach_features(parcels: List[Dict[str, Any]]) -> pd.DataFrame:
     """
-    B2 - Attach features to parcel GeoJSON features.
+    Attach features to parcel GeoJSON features.
     
     Uses planning parameters from frontend if provided, otherwise generates synthetic (random) values.
 

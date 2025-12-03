@@ -1,0 +1,68 @@
+\documentclass{fast-nuces-bs}
+
+\usepackage{blindtext}
+\usepackage{mathptmx}% Times Roman font
+\usepackage[T1]{fontenc}
+\usepackage{lipsum} 
+\usepackage{sectsty}
+\usepackage{tikz-uml}
+\usepackage{titlesec}
+\usepackage{float}
+% Information about the Thesis 
+% -----------------------------------------------------------------------------
+% (All are compulsory, do not delete any line other than author Information)
+% For e.g., usually there are 3 students in a group, so leave authorone, 
+% authortwo, and authorthree, and delete authorfour.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\department{Department of Computer Science}
+\faculty{Computer Science}
+\degreeyear{2022}
+\degreemonth{June}
+\degreename{Software Engineering}
+\campuscity{Peshawar}
+\authorone{Syed Muhammad Rehan}{22P-9145}
+\authortwo{Muhammad Taha Nafis}{22P-9299}
+\authorthree{Yousaf Maaz}{22P-9349}
+\supervisor{Mr. Fazl-e-Basit}
+\sessionduration{2022-2026}
+%\cosupervisor{Mr./ Ms./ Dr. Supervisor Name}
+%\deanname{Dr. Dean Computing}
+\directorname{Dr. Omar Usman Khan}
+\hodname{Dr. Qasim Jaan}
+\fypcoordinatorname{Riaz Nawab}
+\title{GeoVision}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Former document starts below this
+\begin{document}
+
+\begin{acknowledgements}
+	Your acknowledgments here
+\end{acknowledgements}
+
+\begin{abstract}
+Urban planning today faces increasing complexity due to growing data availability, environmental challenges, and the limitations of manual, fragmented workflows. Traditional GIS-based design and simulation systems are time-consuming, difficult to integrate, and incapable of adapting dynamically to contextual data. This research proposes an AI + GIS Integrated Urban Planning System that unifies generative, graph-based, and interpretable machine learning models within a common GeoJSON-driven architecture. The system automates the generation, evaluation, and optimization of urban layouts by combining three core modules: (1) a context-aware generative layout model for block and parcel design, (2) a constraint-aware land-use allocation model, and (3) surrogate graph neural networks for transport and environmental evaluation. By integrating interpretable environmental models for flood risk and sustainability assessment, the framework ensures transparency and regulatory compliance. The success criteria emphasize integration, scalability, accuracy, and interpretability. The resulting system provides an intelligent, data-driven alternative to conventional planning workflows—enabling faster, more sustainable, and explainable urban design.
+\end{abstract}
+
+\include{sections/chapter1}
+\include{sections/chapter2}
+\include{sections/chapter3}
+% \include{sections/chapter4}
+% \include{sections/chapter5}
+% \include{sections/chapter6}
+% \include{sections/chapter7}
+% \include{sections/chapter8}
+% \include{sections/chapter9}
+% \include{sections/chapter10}
+% \include{sections/chapter11}
+% \include{sections/conclusions}
+
+%\appendix
+%\include{appendix1/appendix1}
+
+\bibliographystyle{plain}
+\bibliography{bib} 
+\addcontentsline{toc}{chapter}{References} 
+
+\end{document}

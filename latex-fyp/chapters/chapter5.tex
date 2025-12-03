@@ -1,0 +1,313 @@
+\chapter{Iteration Plan}
+\label{sec:iteration-plan}
+
+This chapter presents the iteration plan for GeoVision development, including sprint breakdown, milestones, and deliverables.
+
+\section{Iteration Overview}
+
+The GeoVision project is developed in a single major iteration (Iteration 1) spanning 16 weeks, divided into four phases. Each phase focuses on specific components and deliverables.
+
+\section{Phase Breakdown}
+
+\subsection{Phase 1: Backend Foundation (Weeks 1-4)}
+
+\textbf{Objectives:}
+\begin{itemize}
+    \item Set up FastAPI backend infrastructure
+    \item Implement core API endpoints
+    \item Develop feature extraction utilities
+    \item Create GeoJSON output utilities
+    \item Set up environmental agent integration
+    \item Design Orchestrator Agent architecture
+\end{itemize}
+
+\textbf{Deliverables:}
+\begin{itemize}
+    \item FastAPI application with health check endpoint
+    \item POST /predict\_suitability endpoint
+    \item GET /geojson/* endpoints for serving GeoJSON data
+    \item Feature extraction module (utils/features.py)
+    \item GeoJSON output builder (utils/geojson\_output.py)
+    \item Environmental agent integration
+    \item Orchestrator Agent basic structure and job management
+\end{itemize}
+
+\textbf{Milestones:}
+\begin{itemize}
+    \item Week 2: Backend API structure complete
+    \item Week 4: All core endpoints functional
+\end{itemize}
+
+\subsection{Phase 2: Frontend UI Development (Weeks 5-8)}
+
+\textbf{Objectives:}
+\begin{itemize}
+    \item Set up React + TypeScript project
+    \item Implement map visualization with Leaflet
+    \item Create component architecture
+    \item Develop API client
+    \item Build navigation and layout components
+    \item Design Plan Gallery UI components
+    \item Design KPI comparison components
+\end{itemize}
+
+\textbf{Deliverables:}
+\begin{itemize}
+    \item React application with Vite build setup
+    \item ParcelMap component with Leaflet integration
+    \item HomePage and LayersPage components
+    \item API client (utils/api.ts) with orchestrator endpoints
+    \item Navigation sidebar and status bar
+    \item Responsive layout components
+    \item Plan Gallery component (basic structure)
+    \item Job status tracking UI components
+\end{itemize}
+
+\textbf{Milestones:}
+\begin{itemize}
+    \item Week 6: Map visualization working
+    \item Week 8: Complete UI structure
+\end{itemize}
+
+\subsection{Phase 3: AI Agent Integration (Weeks 9-12)}
+
+\textbf{Objectives:}
+\begin{itemize}
+    \item Integrate environmental suitability agent
+    \item Implement RAG service for zoning queries
+    \item Set up ChromaDB vector store
+    \item Create zoning chat interface
+    \item Implement Orchestrator Agent with job management
+    \item Implement parallel agent execution (Environmental + Zoning)
+    \item Implement output merging and data contextualization
+    \item Develop Spatial Agent with GA/NSGA-II optimization
+    \item Implement plan generation with multiple objectives
+    \item Connect frontend to backend agents and orchestrator
+\end{itemize}
+
+\textbf{Deliverables:}
+\begin{itemize}
+    \item Environmental agent fully integrated
+    \item RAG service (rag\_service.py)
+    \item ChromaDB initialization script
+    \item ZoningChatPanel component
+    \item POST /rag/zoning/ask endpoint
+    \item Orchestrator Agent (orchestrator\_agent.py)
+    \item POST /orchestrator/plan endpoint
+    \item GET /orchestrator/status/\{job\_id\} endpoint
+    \item Spatial Agent (spatial\_agent.py) with GA/NSGA-II
+    \item POST /spatial/generate endpoint
+    \item Plan generation with KPIs and GeoJSON output
+    \item End-to-end orchestrator workflow
+\end{itemize}
+
+\textbf{Milestones:}
+\begin{itemize}
+    \item Week 10: Environmental agent integrated
+    \item Week 12: RAG system functional
+\end{itemize}
+
+\subsection{Phase 4: Testing and Refinement (Weeks 13-16)}
+
+\textbf{Objectives:}
+\begin{itemize}
+    \item Comprehensive testing (unit, integration, system)
+    \item GA/NSGA-II algorithm tuning and validation
+    \item Orchestrator reliability testing
+    \item Plan Gallery and comparison UI completion
+    \item Bug fixes and performance optimization
+    \item Documentation completion
+    \item Code refactoring and cleanup
+    \item Final deployment preparation
+\end{itemize}
+
+\textbf{Deliverables:}
+\begin{itemize}
+    \item Test suite (unit and integration tests)
+    \item GA/NSGA-II correctness tests
+    \item Orchestrator integration tests
+    \item Multi-plan generation tests
+    \item Plan Gallery UI completion
+    \item KPI comparison charts
+    \item Plan difference visualization
+    \item Performance optimization
+    \item User documentation
+    \item Technical documentation
+    \item Deployment guide
+\end{itemize}
+
+\textbf{Milestones:}
+\begin{itemize}
+    \item Week 14: Testing complete
+    \item Week 16: Final deliverables ready
+\end{itemize}
+
+\section{Risk Management}
+
+\subsection{Identified Risks}
+
+\begin{enumerate}
+    \item \textbf{Technical Risks:}
+    \begin{itemize}
+        \item Integration challenges between frontend and backend
+        \item Performance issues with large GeoJSON datasets
+        \item OpenAI API rate limits affecting RAG functionality
+        \item Leaflet map rendering performance with many parcels
+        \item Orchestrator coordination complexity and error handling
+        \item GA/NSGA-II convergence issues or poor solution quality
+        \item Plan generation performance for large-scale problems
+        \item Algorithm parameter tuning complexity
+    \end{itemize}
+    
+    \item \textbf{Resource Risks:}
+    \begin{itemize}
+        \item Limited development time
+        \item Team member availability
+        \item External API costs (OpenAI)
+    \end{itemize}
+    
+    \item \textbf{Data Risks:}
+    \begin{itemize}
+        \item Availability of geospatial datasets
+        \item Data format inconsistencies
+        \item Missing or incomplete parcel data
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Risk Mitigation Strategies}
+
+\begin{itemize}
+    \item \textbf{Technical:} Early prototyping, performance testing, fallback mechanisms
+    \item \textbf{Resource:} Clear task allocation, regular progress reviews, budget planning
+    \item \textbf{Data:} Sample data generation, data validation, graceful error handling
+\end{itemize}
+
+\section{Scheduling and Planning}
+
+\subsection{Gantt Chart}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/ganttchart.png}
+    \caption{Project Gantt Chart}
+    \label{fig:gantt-chart}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Task} & \textbf{Weeks 1-4} & \textbf{Weeks 5-8} & \textbf{Weeks 9-12} & \textbf{Weeks 13-16} \\
+\hline
+Backend API & \checkmark & & & \\
+Frontend UI & & \checkmark & & \\
+AI Agents & & & \checkmark & \\
+Testing & & & & \checkmark \\
+Documentation & \checkmark & \checkmark & \checkmark & \checkmark \\
+\hline
+\end{tabular}
+\caption{Project Task Schedule}
+\label{tab:gantt}
+\end{table}
+
+\subsection{Forecasting}
+
+Based on the iteration plan:
+\begin{itemize}
+    \item \textbf{Optimistic:} All phases complete on schedule
+    \item \textbf{Realistic:} Minor delays in Phase 3 (AI integration)
+    \item \textbf{Pessimistic:} Delays in Phase 3 and 4, requiring scope reduction
+\end{itemize}
+
+\section{Team Distribution}
+
+\subsection{Team Roles}
+
+\begin{itemize}
+    \item \textbf{Team Member 1 (Syed Muhammad Rehan):} Backend API development, Environmental Agent integration, Orchestrator Agent development
+    \item \textbf{Team Member 2 (Muhammad Taha Nafis):} Frontend UI development, Map integration, Plan Gallery UI, KPI comparison
+    \item \textbf{Team Member 3 (Yousaf Maaz):} RAG system development, Spatial Agent development (GA/NSGA-II), Testing, Documentation
+\end{itemize}
+
+\subsection{Weekly Meeting Logs}
+
+\textbf{Week 1:}
+\begin{itemize}
+    \item Project kickoff meeting
+    \item Technology stack finalization
+    \item Task allocation
+    \item Repository setup
+\end{itemize}
+
+\textbf{Week 2:}
+\begin{itemize}
+    \item Backend API structure review
+    \item Feature extraction design discussion
+    \item Progress updates
+\end{itemize}
+
+\textbf{Week 4:}
+\begin{itemize}
+    \item Phase 1 completion review
+    \item Frontend planning session
+    \item API endpoint testing
+\end{itemize}
+
+\textbf{Week 6:}
+\begin{itemize}
+    \item Map integration progress
+    \item UI component review
+    \item Integration planning
+\end{itemize}
+
+\textbf{Week 8:}
+\begin{itemize}
+    \item Phase 2 completion review
+    \item AI agent planning
+    \item RAG system design discussion
+\end{itemize}
+
+\textbf{Week 10:}
+\begin{itemize}
+    \item Environmental agent integration review
+    \item RAG implementation progress
+    \item ChromaDB setup discussion
+\end{itemize}
+
+\textbf{Week 12:}
+\begin{itemize}
+    \item Phase 3 completion review
+    \item Testing strategy discussion
+    \item Documentation planning
+\end{itemize}
+
+\textbf{Week 14:}
+\begin{itemize}
+    \item Test results review
+    \item Bug fixing prioritization
+    \item Performance optimization discussion
+\end{itemize}
+
+\textbf{Week 16:}
+\begin{itemize}
+    \item Final deliverables review
+    \item Project completion meeting
+    \item Presentation preparation
+\end{itemize}
+
+\section{Individual Contributions}
+
+\subsection{Contribution Summary}
+
+\begin{itemize}
+    \item \textbf{Syed Muhammad Rehan:} Backend architecture, API endpoints, Environmental Agent, Orchestrator Agent, GeoJSON utilities
+    \item \textbf{Muhammad Taha Nafis:} Frontend architecture, React components, Leaflet integration, Plan Gallery, KPI comparison, UI/UX design
+    \item \textbf{Yousaf Maaz:} RAG system, ChromaDB setup, Spatial Agent (GA/NSGA-II), Testing framework, Documentation
+\end{itemize}
+
+\section{Conclusion}
+
+This iteration plan provides a structured approach to GeoVision development, with clear phases, deliverables, and milestones. The plan addresses risks and includes team distribution and meeting schedules to ensure successful project completion.
+
+

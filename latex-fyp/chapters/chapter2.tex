@@ -1,0 +1,82 @@
+\chapter{Review of Literature}
+\label{sec:literature-review}
+
+This chapter reviews relevant literature in the domains of AI-powered GIS systems, machine learning for environmental assessment, RAG systems for document retrieval, and web-based urban planning tools.
+
+\section{AI-Powered GIS Systems}
+
+The integration of artificial intelligence with geographic information systems has been a growing area of research. \cite{li2020ai} discusses how machine learning models can enhance GIS capabilities for urban planning, enabling automated feature extraction and pattern recognition from geospatial data. The authors highlight the importance of interpretable models for planning applications where transparency is crucial.
+
+\cite{zhang2021deep} presents a comprehensive survey of deep learning applications in GIS, covering convolutional neural networks for satellite image analysis, graph neural networks for network analysis, and transformer models for spatial sequence prediction. Their work demonstrates the potential of modern AI techniques for geospatial applications.
+
+\section{Machine Learning for Environmental Risk Assessment}
+
+Environmental risk assessment using machine learning has been extensively studied. \cite{chen2016xgboost} introduced XGBoost, a gradient boosting framework that has become widely used for environmental risk prediction due to its accuracy and interpretability. The algorithm's ability to handle mixed data types and provide feature importance scores makes it particularly suitable for geospatial applications.
+
+\cite{flood2021risk} presents a comprehensive framework for flood risk assessment using machine learning, combining multiple environmental factors including topography, soil composition, and historical flood data. Their approach demonstrates how ensemble methods can improve prediction accuracy.
+
+\cite{fault2020detection} discusses fault line detection and seismic risk assessment using geospatial machine learning. The authors show how combining geological data with machine learning models can improve earthquake risk predictions.
+
+\section{Retrieval-Augmented Generation (RAG)}
+
+RAG systems combine document retrieval with large language models to enable intelligent querying of knowledge bases. \cite{lewis2020rag} introduced the RAG architecture, demonstrating how combining retrieval and generation can improve answer quality and reduce hallucination in language models.
+
+\cite{langchain2023} presents LangChain, a framework for building applications with LLMs that includes RAG capabilities. The framework provides tools for document loading, text splitting, vector store integration, and retrieval-augmented generation, making it suitable for building domain-specific question-answering systems.
+
+\cite{chromadb2023} introduces ChromaDB, an open-source vector database designed for AI applications. The database provides efficient similarity search capabilities, making it suitable for RAG applications where documents need to be retrieved based on semantic similarity.
+
+\section{Web-Based GIS Platforms}
+
+Modern web technologies have enabled the development of interactive GIS platforms. \cite{leaflet2011} introduced Leaflet, an open-source JavaScript library for mobile-friendly interactive maps. The library's simplicity and performance have made it a popular choice for web-based GIS applications.
+
+\cite{react2013} presents React, a JavaScript library for building user interfaces. React's component-based architecture and virtual DOM enable efficient rendering of complex GIS visualizations with real-time updates.
+
+\cite{geojson2008} defines GeoJSON, a format for encoding geographic data structures using JSON. The format's simplicity and compatibility with web technologies have made it a standard for web-based GIS applications.
+
+\section{Urban Planning Decision Support Systems}
+
+Decision support systems for urban planning have been an active area of research. \cite{planning2020dss} presents a comprehensive review of decision support systems in urban planning, highlighting the importance of integrating multiple data sources and providing interactive visualization capabilities.
+
+\cite{sustainability2021} discusses sustainable urban planning approaches, emphasizing the need for tools that can evaluate environmental impacts and support sustainable development decisions. The authors highlight the importance of real-time analysis and scenario comparison capabilities.
+
+\section{Integration of AI and GIS}
+
+The integration of AI models with GIS platforms has been explored in various contexts. \cite{integration2022} presents a framework for integrating machine learning models with GIS platforms, discussing challenges related to data formats, coordinate systems, and model deployment.
+
+\cite{real2023time} discusses real-time GIS applications with AI integration, highlighting the importance of efficient data processing and API design for interactive applications.
+
+\section{Evolutionary Algorithms for Land-Use Optimization}
+
+Multi-objective optimization using evolutionary algorithms has been extensively applied to land-use planning problems. \cite{deb2002nsga} introduced NSGA-II (Non-dominated Sorting Genetic Algorithm II), a widely-used multi-objective evolutionary algorithm that maintains diversity in solutions while converging to the Pareto-optimal front. The algorithm has been successfully applied to urban planning problems where multiple conflicting objectives must be balanced.
+
+\cite{balling2003maximizing} presents applications of genetic algorithms to land-use planning, demonstrating how GA can generate multiple alternative plans that optimize objectives such as environmental sustainability, economic development, and social equity. The authors highlight the importance of diversity in solution sets to provide decision-makers with meaningful alternatives.
+
+\cite{liu2012multi} discusses multi-objective optimization for sustainable land-use planning, combining environmental constraints, economic objectives, and social factors. Their work demonstrates how evolutionary algorithms can handle complex, non-linear optimization problems in urban planning contexts.
+
+\section{Microservices Orchestration}
+
+Orchestration patterns for coordinating multiple services have been well-established in distributed systems literature. \cite{hohpe2004enterprise} presents enterprise integration patterns including orchestration patterns for coordinating multiple services in a workflow. The orchestration pattern enables a central coordinator to manage the execution of multiple services, handle errors, and track progress.
+
+\cite{newman2021building} discusses microservices architecture patterns, including orchestration vs. choreography approaches. Orchestration provides centralized control and visibility, making it suitable for complex workflows involving multiple AI agents where coordination and error handling are critical.
+
+\cite{orchestration2020} presents orchestration patterns for AI systems, discussing how to coordinate multiple machine learning services, manage job queues, handle retries, and provide progress tracking. These patterns are essential for building reliable AI systems that integrate multiple specialized agents.
+
+\section{Research Gaps and Contributions}
+
+While significant research exists in individual areas (AI for GIS, environmental risk assessment, RAG systems, web-based GIS, evolutionary algorithms, orchestration), there is limited work on integrated platforms that combine these technologies into a unified system for urban planning with multi-objective optimization and agent orchestration. This research contributes by:
+
+\begin{enumerate}
+    \item Integrating XGBoost-based environmental risk assessment with web-based GIS visualization
+    \item Implementing RAG for zoning regulation queries in an urban planning context
+    \item Creating a unified platform that combines suitability scoring, risk assessment, and regulatory querying
+    \item Introducing an Orchestrator Agent for coordinating multiple AI agents in planning workflows
+    \item Implementing a Spatial Agent using GA/NSGA-II for generating multiple optimized land-use plan alternatives
+    \item Providing an open-source implementation that can be extended and adapted
+    \item Demonstrating end-to-end integration from user request through orchestration to multi-plan generation
+\end{enumerate}
+
+\section{Conclusion}
+
+This literature review has covered key areas relevant to the GeoVision project: AI-powered GIS systems, machine learning for environmental assessment, RAG systems, web-based GIS platforms, and urban planning decision support systems. The review highlights the potential of integrating these technologies and identifies gaps that this research addresses.
+
+

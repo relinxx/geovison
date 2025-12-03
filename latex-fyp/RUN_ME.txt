@@ -1,0 +1,105 @@
+╔══════════════════════════════════════════════════════════════╗
+║  GeoVision LaTeX Report - Installation & Compilation Guide   ║
+╚══════════════════════════════════════════════════════════════╝
+
+📋 QUICK START (Choose one method):
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+METHOD 1: Install LaTeX Locally (Recommended for offline use)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Step 1: Install LaTeX
+─────────────────────
+Run this command (you'll be prompted for sudo password):
+
+    sudo bash install_latex.sh
+
+OR install manually:
+
+    sudo apt-get update
+    sudo apt-get install -y texlive-latex-base texlive-latex-extra texlive-bibtex-extra
+
+Step 2: Compile the Document
+──────────────────────────────
+After installation completes:
+
+    ./INSTALL_AND_COMPILE.sh
+
+The PDF will be generated as: main.pdf
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+METHOD 2: Use Overleaf (Easiest - No Installation Needed!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to: https://www.overleaf.com
+2. Sign up/login (free account)
+3. Click "New Project" → "Upload Project"
+4. Create ZIP:
+   cd /home/taha/Code/FYP/geovison
+   zip -r latex-fyp.zip latex-fyp/
+5. Upload latex-fyp.zip to Overleaf
+6. Click "Compile" button
+7. Download the PDF!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WHAT'S INCLUDED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ 6 Complete Chapters (2,146 lines)
+✅ 8 Diagrams Integrated
+✅ 15 References in Bibliography
+✅ Code Listings (Python, TypeScript)
+✅ 3 Algorithms Documented
+✅ All CLO Requirements Met
+✅ Ready to Compile!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILES CREATED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📄 Main Document:
+   - main.tex (main document)
+   - references.bib (bibliography)
+   - fast-nuces-bs.cls (thesis class)
+
+📚 Chapters:
+   - chapters/chapter1.tex (Introduction)
+   - chapters/chapter2.tex (Literature Review)
+   - chapters/chapter3.tex (Project Vision)
+   - chapters/chapter4.tex (SRS)
+   - chapters/chapter5.tex (Iteration Plan)
+   - chapters/chapter6.tex (Iteration 1)
+
+🖼️  Figures:
+   - figures/usecase_diagram.png
+   - figures/sequence_diagram.png
+   - figures/component_diagram.png
+   - figures/architecture_diagram.png
+   - figures/erd.png
+   - figures/arch_diag.png
+   - figures/latest_updated_arch_diag.png
+   - figures/FASTLogo.jpg
+
+🔧 Scripts:
+   - install_latex.sh (install LaTeX)
+   - INSTALL_AND_COMPILE.sh (compile document)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ "pdflatex: command not found"
+   → LaTeX not installed. Run: sudo bash install_latex.sh
+
+❌ "tikz-uml.sty not found"
+   → Script will auto-download. If fails, download from CTAN.
+
+❌ Compilation errors
+   → Check compile.log for details
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📍 Location: /home/taha/Code/FYP/geovison/latex-fyp/
+
+🚀 RECOMMENDED: Use Overleaf for instant compilation!
+

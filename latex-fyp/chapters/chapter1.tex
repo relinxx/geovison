@@ -1,0 +1,85 @@
+\chapter{Introduction}
+\label{sec:introduction}
+
+\section{My Section}
+\label{sec:my-section}
+
+\subsection{My Subsection}
+\label{sec:my-subsection}
+
+This chapter introduces the GeoVision project, providing context, motivation, and objectives for developing an AI-powered GIS platform for intelligent land-use planning and environmental risk assessment.
+
+\section{Purpose of the Investigation}
+
+The purpose of this research is to design and develop GeoVision, an AI-driven, GeoJSON-first urban planning platform that integrates artificial intelligence and geographic information systems (GIS) for automated, data-informed city design and evaluation. The proposed system leverages machine learning models, including XGBoost for environmental risk assessment and RAG (Retrieval-Augmented Generation) for zoning regulation queries, to create intelligent, adaptive urban planning tools while ensuring environmental sustainability and regulatory compliance.
+
+The platform addresses the critical need for intelligent decision support systems in urban planning, where planners must balance multiple competing factors including environmental constraints, zoning regulations, population density, and economic viability. By automating the analysis and providing real-time insights through an intuitive web interface, GeoVision aims to revolutionize how urban planners approach land-use decisions.
+
+\section{Problem Being Investigated}
+
+Conventional urban planning workflows are fragmented, time-intensive, and rely heavily on manual GIS operations, heuristic zoning practices, and static simulation models. These methods struggle to handle the increasing complexity of modern urban environments, such as integrating multi-modal data (e.g., zoning laws, flood risk, accessibility) and generating optimized, context-aware plans.
+
+Key problems addressed by this research include:
+
+\begin{enumerate}
+    \item \textbf{Data Fragmentation:} Planning data exists in silos across multiple systems, making it difficult to get a unified view of land suitability and constraints.
+    \item \textbf{Manual Analysis:} Current workflows require extensive manual analysis of environmental factors, zoning regulations, and suitability metrics.
+    \item \textbf{Lack of Real-time Insights:} Traditional tools do not provide real-time suitability scoring or interactive exploration of planning scenarios.
+    \item \textbf{Knowledge Access:} Zoning regulations and planning documents are difficult to search and query, requiring extensive manual review.
+    \item \textbf{Integration Challenges:} GIS tools, AI models, and planning workflows operate independently, requiring manual data transfer and coordination.
+    \item \textbf{Lack of Optimization:} Traditional planning tools do not generate optimized, alternative land-use plans automatically, requiring planners to manually create and compare scenarios.
+    \item \textbf{Single Solution Bias:} Existing systems typically produce single solutions rather than multiple diverse alternatives for decision-makers to evaluate.
+\end{enumerate}
+
+This research addresses the problem of integrating these fragmented processes into a unified, intelligent pipeline—capable of automated land-use analysis, environmental risk assessment, regulatory compliance checking, and multi-objective optimization for generating diverse planning alternatives. The system orchestrates multiple AI agents to provide coordinated, comprehensive planning support.
+
+\section{Background and Context}
+
+Recent advances in AI and GIS are rapidly converging toward intelligent, data-driven urban design. Three technological threads underpin this shift:
+
+\begin{enumerate}
+    \item \textbf{Machine Learning for Environmental Assessment:} Models such as XGBoost and Random Forest enable accurate prediction of environmental risks based on geospatial features, providing interpretable risk scores for flood zones, fault lines, liquefaction, and fire hazards.
+    \item \textbf{Retrieval-Augmented Generation (RAG):} RAG systems combine document retrieval with large language models, enabling intelligent querying of zoning regulations and planning documents without manual search.
+    \item \textbf{Evolutionary Algorithms for Optimization:} Genetic Algorithms (GA) and NSGA-II enable multi-objective optimization for generating diverse, optimized land-use plans that balance competing objectives such as environmental sustainability, economic viability, and regulatory compliance.
+    \item \textbf{Orchestration Patterns:} Microservices orchestration enables coordination of multiple AI agents, managing job lifecycle, progress tracking, and parallel execution of independent services.
+    \item \textbf{Web-based GIS Platforms:} Modern web technologies like React, Leaflet, and GeoJSON enable interactive, browser-based GIS applications that are accessible and user-friendly.
+\end{enumerate}
+
+These developments provide the building blocks for an integrated urban planning system that connects data analysis, AI inference, and interactive visualization within a single web-based framework.
+
+\section{Thesis and General Approach}
+
+The central thesis of this work is that an AI + GIS integrated platform—combining machine learning models for environmental assessment, RAG for regulatory queries, evolutionary algorithms for multi-objective optimization, orchestration patterns for agent coordination, and modern web technologies for visualization—can produce intelligent, regulation-compliant, environmentally aware, and optimized land-use planning tools that generate multiple diverse alternatives in a scalable and accessible manner.
+
+To achieve this, the proposed system adopts a modular architecture with the following components:
+
+\begin{itemize}
+    \item \textbf{Orchestrator Agent:} Central coordinator that receives planning requests from the frontend, manages job lifecycle and progress tracking, calls the Environmental Suitability Agent and Zoning RAG Agent in parallel, merges their outputs, and sends contextualized data to the Spatial Agent for plan generation. Provides APIs for job submission (\texttt{/orchestrator/plan}) and status tracking (\texttt{/orchestrator/status/\{job\_id\}}).
+    \item \textbf{Environmental Suitability Agent:} Evaluates parcels using pre-trained XGBoost models and rule-based risk assessment, providing suitability scores for residential, commercial, industrial, and green space allocations.
+    \item \textbf{Zoning RAG Agent:} Uses LangChain and ChromaDB to retrieve and answer questions about zoning regulations from PDF documents, providing intelligent querying capabilities.
+    \item \textbf{Spatial Agent:} Takes combined suitability scores, zoning constraints, environmental risks, and user objectives to generate multiple alternative land-use plans using Genetic Algorithms (GA) or NSGA-II (Non-dominated Sorting Genetic Algorithm II) for multi-objective optimization. Produces diverse, equally optimized plans with KPIs and GeoJSON outputs.
+    \item \textbf{Web Dashboard:} Built with React and TypeScript, provides interactive map visualization using Leaflet, real-time suitability scoring, chat interface for zoning queries, plan gallery for viewing multiple alternatives, KPI comparison charts, and overlaid map visualization for plan differences.
+    \item \textbf{Backend API:} FastAPI-based REST API that serves GeoJSON data, processes parcel analysis requests, orchestrates agent workflows, and integrates with all AI agents.
+\end{itemize}
+
+Each module operates on a common GeoJSON schema, ensuring interoperability across different spatial data sources and formats.
+
+\section{Criteria for Success}
+
+The success of this research will be measured by:
+
+\begin{enumerate}
+    \item \textbf{Integration:} Demonstrating a unified workflow that connects frontend visualization, backend API, orchestrator, and all AI agents seamlessly.
+    \item \textbf{Performance:} Achieving efficient inference times for suitability scoring, RAG queries, and plan generation compared to traditional manual approaches. Orchestrator must handle concurrent agent calls efficiently.
+    \item \textbf{Accuracy:} Ensuring that suitability scores accurately reflect environmental risks and constraints, and that generated plans are feasible and optimized.
+    \item \textbf{Usability:} Providing an intuitive web interface that enables planners to explore data, view multiple planning alternatives, compare KPIs, and get insights without extensive training.
+    \item \textbf{Scalability:} Supporting city-scale applications through efficient data processing, API design, and parallel plan generation.
+    \item \textbf{Optimization Quality:} Generating diverse, high-quality planning alternatives that balance multiple objectives effectively.
+    \item \textbf{Orchestration Reliability:} Ensuring robust job management, progress tracking, error handling, and retry mechanisms for agent coordination.
+\end{enumerate}
+
+\section{Conclusion}
+
+This chapter introduced the motivation, context, and research objectives for developing GeoVision, an AI-powered GIS platform for intelligent land-use planning. By bridging recent advancements in machine learning, RAG systems, and web-based GIS, the proposed system aims to revolutionize urban planning workflows—transforming static, manual processes into dynamic, data-driven intelligence accessible through modern web interfaces.
+
+

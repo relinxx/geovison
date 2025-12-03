@@ -1,5 +1,5 @@
 """
-B4 - GeoJSON output with suitability scores.
+GeoJSON output with suitability scores.
 
 Merges ML model predictions back into the original GeoJSON FeatureCollection
 so the frontend can display scores on the map.
