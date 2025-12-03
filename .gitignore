@@ -1,0 +1,90 @@
+# Node modules
+node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# dotenv environment variables
+.env
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+.next/
+out/
+
+# Cache
+.cache/
+.npm/
+.yarn/
+.pnpm-store/
+
+# OS system files
+.DS_Store
+Thumbs.db
+
+# Editor folders
+.vscode/
+.idea/
+
+# Generated files
+*.log
+*.pid
+*.seed
+*.tgz
+
+# Optional lock files (if you prefer not to track)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Environment files (keep templates)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Local databases and vector stores
+concept_practice/zoning_agent/src/chroma_db/
+
+# Python caches and virtual envs
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+myvenv/
+
+# Data and public folders (general)
+/data/
+/public/
+**/data/
+**/public/
+
+# Large GIS data (keep local; do not version)
+# Environment agent raw/outputs
+backend/agent/environment_agent/data/
+frontend/public/parcels_env_risk_clipped.geojson
+
+# Zoning agent generated outputs
+backend/agent/zoning_agent/data/outputs/*.geojson
+
+# Zoning agent source GIS inputs (heavy)
+backend/agent/zoning_agent/src/data/*.geojson
+
+# Unified frontend dataset (generated)
+frontend/public/parcels_unified.geojson
+
+# RAG persistent vector store
+backend/agent/zoning_agent/src/chroma_db/
+# OS/editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+

@@ -1,0 +1,649 @@
+from __future__ import annotations
+
+import os
+import re
+import uuid
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import chromadb
+from chromadb.utils import embedding_functions
+from pypdf import PdfReader
+from chromadb.config import Settings
+
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
+
+try:
+    from openai import OpenAI
+except Exception:  # pragma: no cover
+    OpenAI = None  # type: ignore
+
+
+@dataclass
+class RetrievedChunk:
+    id: str
+    text: str
+    score: float
+    metadata: Dict[str, Any]
+
+
+class RagService:
+    """Enhanced RAG with jurisdiction-aware filtering, zone detection, and better chunking.
+
+    Improvements:
+    - Auto-detects jurisdiction (City vs County) from PDF filename and content
+    - Extracts zone codes (A72, RS-1-7, S80, etc.) and section numbers from chunks
+    - Filters retrieval by jurisdiction and zone category
+    - Better chunking with section boundary detection
+    - Enhanced prompt with jurisdiction enforcement
+    """
+
+    
+
+    # Zone category patterns
+    ZONE_PATTERNS = {
+        "Agricultural": re.compile(r'\bA\d{2}\b'),  # A70, A72
+        "Residential": re.compile(r'\b(RS|RD|RM|RV|RU|RMH|RR|RRO|RC)[-\s]?\d*\b'),
+        "Commercial": re.compile(r'\bC\d{2}\b'),  # C30, C36, C40, etc.
+        "Industrial": re.compile(r'\bM\d{2}\b'),  # M50, M52, etc.
+        "Special": re.compile(r'\bS\d{2}\b'),  # S80, S88, S90, S92
+    }
+
+    def __init__(
+        self,
+        persist_dir: Path,
+        collection_name: str = "zoning_docs",
+        openai_model: str = "gpt-4o-mini",
+        embedding_model: str = "text-embedding-3-small",
+    ) -> None:
+        # Load .env file from zoning agent directory if dotenv is available
+        if load_dotenv is not None:
+            # Get the directory where this file (rag_service.py) is located
+            current_file = Path(__file__).resolve()
+            # Go up to the zoning_agent directory
+            zoning_agent_dir = current_file.parent
+            # Look for .env file in zoning_agent directory or src subdirectory
+            env_paths = [
+                zoning_agent_dir / ".env",
+                zoning_agent_dir / "src" / ".env",
+            ]
+            for env_path in env_paths:
+                if env_path.exists():
+                    load_dotenv(dotenv_path=env_path, override=False)
+                    break
+            else:
+                # If no .env found, try loading from current directory (standard behavior)
+                load_dotenv()
+        
+        self.persist_dir = Path(persist_dir)
+        self.persist_dir.mkdir(parents=True, exist_ok=True)
+
+        # Initialize Chroma persistent client and collection
+        self.client = chromadb.PersistentClient(path=str(self.persist_dir))
+        
+        # ChromaDB's OpenAIEmbeddingFunction expects CHROMA_OPENAI_API_KEY env var
+        # Load from OPENAI_API_KEY if CHROMA_OPENAI_API_KEY is not set
+        openai_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("CHROMA_OPENAI_API_KEY")
+        if openai_key and "CHROMA_OPENAI_API_KEY" not in os.environ:
+            os.environ["CHROMA_OPENAI_API_KEY"] = openai_key
+        
+        self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
+            model_name=embedding_model,
+        )
+        try:
+            self.collection = self.client.get_collection(
+                name=collection_name,
+                embedding_function=self.embedding_fn,
+            )
+        except Exception:
+            self.collection = self.client.create_collection(
+                name=collection_name,
+                embedding_function=self.embedding_fn,
+            )
+
+            
+
+        self.openai_model = openai_model
+        self._client_openai = OpenAI() if OpenAI else None
+
+    # -----------------------
+    # Jurisdiction & Zone Detection
+    # -----------------------
+    def _detect_jurisdiction(self, pdf_path: Path, text_sample: str) -> str:
+        """Detect if document is City or County based on filename and content."""
+        filename = pdf_path.name.lower()
+        text_lower = text_sample.lower()
+
+        # Check filename first
+        if "county" in filename or "unincorporated" in filename:
+            return "San Diego County"
+        if "municipal" in filename or "city" in filename or "chapter" in filename:
+            return "City of San Diego"
+
+        # Check content patterns
+        county_markers = ["unincorporated", "county of san diego", "county zoning ordinance"]
+        city_markers = ["municipal code", "city of san diego", "chapter 13"]
+
+        county_score = sum(1 for marker in county_markers if marker in text_lower)
+        city_score = sum(1 for marker in city_markers if marker in text_lower)
+
+        if county_score > city_score:
+            return "San Diego County"
+        elif city_score > county_score:
+            return "City of San Diego"
+        
+        return "Unknown"
+
+    def _extract_zone_categories(self, text: str) -> List[str]:
+        """Extract zone categories present in text."""
+        categories = []
+        for category, pattern in self.ZONE_PATTERNS.items():
+            if pattern.search(text):
+                categories.append(category)
+        return categories
+
+    def _extract_section_number(self, text: str) -> Optional[str]:
+        """Extract section number like §1300, §6200, §131.0420, etc."""
+        # County format: §1300, §6200
+        match = re.search(r'§(\d{4})', text)
+        if match:
+            return match.group(1)
+        
+        # City format: §131.0420
+        match = re.search(r'§(131\.\d{4})', text)
+        if match:
+            return match.group(1)
+        
+        # Alternative format: Section 1300, Section 6200
+        match = re.search(r'\bSection\s+(\d{4})\b', text, re.IGNORECASE)
+        if match:
+            return match.group(1)
+        
+        return None
+
+    # -----------------------
+    # Enhanced Ingestion
+    # -----------------------
+    def ingest_dir(self, data_dir: Path) -> int:
+        """Ingest all PDFs from data_dir with enhanced metadata extraction."""
+        data_dir = Path(data_dir)
+        if not data_dir.exists():
+            return 0
+
+        total_added = 0
+        for pdf_path in data_dir.glob("*.pdf"):
+            added = self._ingest_pdf(pdf_path)
+            total_added += added
+        return total_added
+
+    def _ingest_pdf(self, pdf_path: Path, chunk_chars: int = 1000, overlap: int = 200) -> int:
+        """Enhanced PDF ingestion with jurisdiction and zone detection."""
+        reader = PdfReader(str(pdf_path))
+        
+        # Extract text per page
+        pages = []
+        for i, page in enumerate(reader.pages):
+            try:
+                text = page.extract_text() or ""
+            except Exception:
+                text = ""
+            pages.append((i + 1, text))
+
+        # Sample first 3 pages for jurisdiction detection
+        sample_text = "\n".join([text for _, text in pages[:3]])
+        jurisdiction = self._detect_jurisdiction(pdf_path, sample_text)
+
+        # Create chunks with enhanced metadata
+        docs: List[str] = []
+        metadatas: List[Dict[str, Any]] = []
+        ids: List[str] = []
+
+        buf = ""
+        start_page = 1
+        
+        for (page_num, text) in pages:
+            if not text:
+                continue
+            
+            # Split by section headers for better boundaries
+            paragraphs = self._split_with_sections(text)
+            
+            for para in paragraphs:
+                para = para.strip()
+                if not para or len(para) < 50:  # Skip very short chunks
+                    continue
+                
+                # Add paragraph to buffer
+                if buf:
+                    buf += "\n\n" + para
+                else:
+                    buf = para
+                
+                if len(buf) >= chunk_chars:
+                    # Extract metadata from chunk
+                    zone_categories = self._extract_zone_categories(buf)
+                    section_num = self._extract_section_number(buf)
+                    
+                    chunk_id = f"{pdf_path.stem}:{start_page}-{page_num}:{uuid.uuid4().hex[:8]}"
+                    docs.append(buf)
+                    metadatas.append({
+                        "source": str(pdf_path.name),
+                        "jurisdiction": jurisdiction,
+                        "zone_categories": ",".join(zone_categories) if zone_categories else "",
+                        "section": section_num or "",
+                        "start_page": start_page,
+                        "end_page": page_num,
+                        "ingested_ts": int(time.time()),
+                    })
+                    ids.append(chunk_id)
+                    
+                    # Start next chunk with overlap
+                    buf = buf[-overlap:]
+                    start_page = page_num
+        
+        # Handle remaining buffer
+        if buf and len(buf) >= 100:
+            zone_categories = self._extract_zone_categories(buf)
+            section_num = self._extract_section_number(buf)
+            
+            chunk_id = f"{pdf_path.stem}:{start_page}-{pages[-1][0]}:{uuid.uuid4().hex[:8]}"
+            docs.append(buf)
+            metadatas.append({
+                "source": str(pdf_path.name),
+                "jurisdiction": jurisdiction,
+                "zone_categories": ",".join(zone_categories) if zone_categories else "",
+                "section": section_num or "",
+                "start_page": start_page,
+                "end_page": pages[-1][0],
+                "ingested_ts": int(time.time()),
+            })
+            ids.append(chunk_id)
+
+        if not docs:
+            return 0
+
+        # Filter out already-added ids
+        existing = set()
+        try:
+            for i in range(0, len(ids), 100):
+                batch_ids = ids[i:i+100]
+                got = self.collection.get(ids=batch_ids)
+                existing.update(got.get("ids") or [])
+        except Exception:
+            existing = set()
+
+        to_add = [i for i, _id in enumerate(ids) if _id not in existing]
+        if not to_add:
+            return 0
+
+        self.collection.add(
+            ids=[ids[i] for i in to_add],
+            documents=[docs[i] for i in to_add],
+            metadatas=[metadatas[i] for i in to_add],
+        )
+        return len(to_add)
+
+    def _split_with_sections(self, text: str) -> List[str]:
+        """Split text respecting section boundaries."""
+        # Split on section headers (§1300, Section 1300, etc.)
+        section_pattern = re.compile(r'(§\d{4}|Section\s+\d{4})', re.IGNORECASE)
+        
+        # If no sections found, fall back to paragraph split
+        if not section_pattern.search(text):
+            return text.split("\n\n")
+        
+        # Split keeping section headers
+        parts = section_pattern.split(text)
+        paragraphs = []
+        
+        for i in range(0, len(parts), 2):
+            if i + 1 < len(parts):
+                # Recombine section header with its content
+                paragraphs.append(parts[i] + parts[i+1])
+            else:
+                paragraphs.append(parts[i])
+        
+        return paragraphs
+
+    # -----------------------
+    # Enhanced Retrieval with Filtering
+    # -----------------------
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 4,
+        mmr: bool = True,
+        jurisdiction_filter: Optional[str] = None,
+        zone_filter: Optional[str] = None,
+    ) -> List[RetrievedChunk]:
+        """Enhanced retrieval with jurisdiction and zone filtering.
+        
+        Args:
+            query: Search query
+            top_k: Number of results to return
+            mmr: Whether to use MMR reranking
+            jurisdiction_filter: Filter by "San Diego County" or "City of San Diego"
+            zone_filter: Filter by zone category ("Agricultural", "Residential", etc.)
+        """
+        # Build where filter
+        where_filter = {}
+        if jurisdiction_filter:
+            where_filter["jurisdiction"] = jurisdiction_filter
+        
+        # If zone filter specified, we'll post-filter since Chroma doesn't support "contains"
+        # on comma-separated strings directly
+        
+        # First pass: overfetch with jurisdiction filter (smaller for speed)
+        over_k = max(top_k * 2, 8)
+        
+        q = self.collection.query(
+            query_texts=[query],
+            n_results=over_k,
+            where=where_filter if where_filter else None,
+        )
+
+        ids_list = q.get("ids")
+        docs_list = q.get("documents")
+        metas_list = q.get("metadatas")
+
+        ids = ids_list[0] if ids_list else []
+        docs = docs_list[0] if docs_list else []
+        metas = metas_list[0] if metas_list else []
+
+        if not ids:
+            return []
+
+        # Post-filter by zone category if specified
+        if zone_filter:
+            filtered_indices = []
+            for i, meta in enumerate(metas):
+                zone_cats = meta.get("zone_categories", "")
+                if zone_filter in zone_cats:
+                    filtered_indices.append(i)
+            
+            if not filtered_indices:
+                # No results match zone filter, return empty
+                return []
+            
+            ids = [ids[i] for i in filtered_indices]
+            docs = [docs[i] for i in filtered_indices]
+            metas = [metas[i] for i in filtered_indices]
+
+        # If we have both filters, skip MMR for speed (results already focused)
+        if (jurisdiction_filter or zone_filter) and mmr:
+            mmr = False
+
+        if not mmr:
+            # Use distances from Chroma (already sorted)
+            dists_list = q.get("distances")
+            dists = dists_list[0] if dists_list else []
+            
+            # Filter dists if we did post-filtering
+            if zone_filter:
+                dists = [dists[i] for i in filtered_indices]
+            
+            results = [RetrievedChunk(
+                id=_id,
+                text=doc,
+                score=float(1.0 - (dist if dist is not None else 0.0)),
+                metadata=(meta if meta is not None else {}),
+            ) for _id, doc, meta, dist in zip(ids, docs, metas, dists)]
+            return results[:top_k]
+
+        # Rerank with MMR
+        got = self.collection.get(ids=ids, include=["embeddings", "metadatas", "documents"])
+        emb_list = got.get("embeddings")
+        if emb_list is None:
+            emb_list = []
+        else:
+            try:
+                if hasattr(emb_list, "tolist"):
+                    emb_list = emb_list.tolist()
+            except Exception:
+                pass
+
+        # Get query embedding
+        q_emb = self.embedding_fn([query])[0]
+        # Lightweight MMR; lower lambda for more diversity, fewer items
+        order = self._mmr(q_emb, emb_list, top_k=top_k, lambda_mult=0.4)
+        
+        selected = []
+        for i in order:
+            meta_i = metas[i] if i < len(metas) else {}
+            doc_i = docs[i] if i < len(docs) else ""
+            selected.append(RetrievedChunk(
+                id=ids[i], text=doc_i, score=0.0, metadata=(meta_i if meta_i is not None else {})
+            ))
+        return selected
+
+    def _mmr(self, query_vec: List[float], doc_vecs: List[List[float]], top_k: int, lambda_mult: float = 0.5) -> List[int]:
+        """Simple MMR selection given query embedding and doc embeddings."""
+        import numpy as np
+        q = np.array(query_vec)
+        D = np.array(doc_vecs)
+        # Normalize
+        q = q / (np.linalg.norm(q) + 1e-12)
+        D = D / (np.linalg.norm(D, axis=1, keepdims=True) + 1e-12)
+        sim_to_query = D @ q
+        selected: List[int] = []
+        candidates = set(range(len(doc_vecs)))
+        while len(selected) < min(top_k, len(doc_vecs)) and candidates:
+            if not selected:
+                i = int(np.argmax(sim_to_query))
+                selected.append(i)
+                candidates.remove(i)
+                continue
+            # diversity term: max sim to already selected
+            max_sim_selected = []
+            for i in range(len(doc_vecs)):
+                if i in candidates:
+                    sims = []
+                    for j in selected:
+                        sims.append(D[i] @ D[j])
+                    max_sim_selected.append(max(sims) if sims else 0.0)
+                else:
+                    max_sim_selected.append(-1e9)
+            max_sim_selected = np.array(max_sim_selected)
+            # MMR score
+            scores = lambda_mult * sim_to_query + (1 - lambda_mult) * (1 - max_sim_selected)
+            # mask out non-candidates
+            mask = np.full_like(scores, -1e9, dtype=float)
+            for i in candidates:
+                mask[i] = scores[i]
+            i_next = int(np.argmax(mask))
+            selected.append(i_next)
+            candidates.remove(i_next)
+        return selected
+
+    # -----------------------
+    # Enhanced Answering
+    # -----------------------
+    def answer(
+        self, 
+        question: str, 
+        parcel_ctx: Optional[Dict[str, Any]], 
+        retrieved: List[RetrievedChunk]
+    ) -> str:
+        """Enhanced answer generation with jurisdiction-aware prompting."""
+        if not self._client_openai:
+            # Fallback: return a deterministic text
+            lines = [f"Question: {question}"]
+            if parcel_ctx:
+                lines.append("Parcel Context:")
+                for k in ["APN", "JURISDICTION", "ZONING_CODE", "GP_LAND_USE", "MAX_HEIGHT", "MIN_LOT_SIZE"]:
+                    if k in parcel_ctx:
+                        lines.append(f"- {k}: {parcel_ctx.get(k)}")
+            lines.append("Relevant Chunks:")
+            for r in retrieved[:4]:
+                src = r.metadata.get("source")
+                juris = r.metadata.get("jurisdiction")
+                sect = r.metadata.get("section")
+                lines.append(f"[{juris} - {src} §{sect}] {r.text[:200]}...")
+            return "\n".join(lines)
+
+        # Extract jurisdiction and zoning info
+        jurisdiction = parcel_ctx.get("JURISDICTION", "") if parcel_ctx else ""
+        zoning_code = parcel_ctx.get("ZONING_CODE", "") if parcel_ctx else ""
+        
+        # Determine zone category
+        zone_category = self._get_zone_category(zoning_code)
+
+        # Build enhanced system prompt
+        system = f"""You are a San Diego zoning compliance expert.
+
+**CRITICAL RULES:**
+1. This parcel is in **{jurisdiction}**.
+   - If County → cite ONLY County Zoning Ordinance sections (§1000-9999)
+   - If City → cite ONLY San Diego Municipal Code Chapter 13 (§131.xxxx)
+2. For {zoning_code} zone ({zone_category} category):
+   - Explain allowed uses from the use table
+   - State minimum lot size, maximum height, setbacks
+   - Mention any special requirements or permits needed
+3. ALWAYS cite specific section numbers (e.g., "County Ordinance §1300")
+4. For suitability/feasibility questions:
+   - Discuss development requirements based on regulations
+   - Mention practical site constraints (utilities, access, slopes)
+   - Avoid giving financial advice; suggest consulting professionals
+5. If information is not in the provided context, say you don't have that specific regulation and suggest checking with County/City Planning.
+
+Answer based ONLY on the provided parcel context and retrieved excerpts."""
+
+        # Build compact context string
+        ctx_lines: List[str] = []
+        if parcel_ctx:
+            ctx_lines.append("**Parcel Context:**")
+            for k in ["APN", "JURISDICTION", "ZONING_CODE", "GP_LAND_USE", "MAX_HEIGHT", "MIN_LOT_SIZE"]:
+                v = parcel_ctx.get(k)
+                if v is not None:
+                    ctx_lines.append(f"- {k}: {v}")
+        
+        if retrieved:
+            ctx_lines.append("\n**Relevant Zoning Regulations:**")
+            for r in retrieved[:6]:
+                src = r.metadata.get("source", "")
+                juris = r.metadata.get("jurisdiction", "")
+                sect = r.metadata.get("section", "")
+                sp = r.metadata.get("start_page", "")
+                ep = r.metadata.get("end_page", "")
+                
+                citation = f"[{juris}"
+                if sect:
+                    citation += f" §{sect}"
+                citation += f", {src} p.{sp}-{ep}]"
+                
+                ctx_lines.append(f"{citation}\n{r.text}\n")
+
+        user_prompt = (
+            "\n".join(ctx_lines)
+            + f"\n\n**Question:** {question}"
+            + "\n\nProvide a clear, accurate answer with proper citations (Source §section, p.page)."
+        )
+
+        resp = self._client_openai.chat.completions.create(
+            model=self.openai_model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_prompt},
+            ],
+            temperature=0.2,
+        )
+        return resp.choices[0].message.content or ""
+
+    def _get_zone_category(self, zoning_code: str) -> str:
+        """Determine zone category from zoning code."""
+        if not zoning_code:
+            return "Unknown"
+        
+        for category, pattern in self.ZONE_PATTERNS.items():
+            if pattern.search(zoning_code):
+                return category
+        
+        return "Unknown"
+
+    # -----------------------
+    # Enhanced Query Construction
+    # -----------------------
+    def construct_query(self, question: str, parcel_ctx: Optional[Dict[str, Any]]) -> str:
+        """Construct search query with jurisdiction and zone hints."""
+        parts = [question]
+        if parcel_ctx:
+            z = parcel_ctx.get("ZONING_CODE")
+            j = parcel_ctx.get("JURISDICTION") or parcel_ctx.get("Name")
+            gp = parcel_ctx.get("GP_LAND_USE") or parcel_ctx.get("GP_LU_DESC")
+            hints = []
+            
+            if j:
+                # Normalize jurisdiction
+                if "COUNTY" in j.upper():
+                    hints.append("county zoning ordinance")
+                elif "CITY" in j.upper() or "SAN DIEGO" in j.upper():
+                    hints.append("municipal code")
+                else:
+                    hints.append(f"jurisdiction: {j}")
+            
+            if z:
+                hints.append(f"{z} zone")
+                # Add zone category hint
+                category = self._get_zone_category(z)
+                if category != "Unknown":
+                    hints.append(f"{category.lower()} use")
+            
+            if gp:
+                hints.append(f"general plan: {gp}")
+            
+            if hints:
+                parts.append("(" + ", ".join(hints) + ")")
+        
+        return " ".join(parts)
+
+    def get_jurisdiction_filter(self, parcel_ctx: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Extract jurisdiction filter from parcel context."""
+        if not parcel_ctx:
+            return None
+        
+        jurisdiction = parcel_ctx.get("JURISDICTION", "")
+        if "COUNTY" in jurisdiction.upper():
+            return "San Diego County"
+        elif "CITY" in jurisdiction.upper() or "SAN DIEGO" in jurisdiction.upper():
+            return "City of San Diego"
+        
+        return None
+
+    def get_zone_filter(self, parcel_ctx: Optional[Dict[str, Any]]) -> Optional[str]:
+        """Extract zone category filter from parcel context."""
+        if not parcel_ctx:
+            return None
+        
+        zoning_code = parcel_ctx.get("ZONING_CODE", "")
+        category = self._get_zone_category(zoning_code)
+        
+        return category if category != "Unknown" else None
+
+
+# Simple in-memory chat/session store
+class ChatSessionStore:
+    def __init__(self) -> None:
+        self._store: Dict[str, Dict[str, Any]] = {}
+
+    def ensure(self, session_id: Optional[str]) -> str:
+        if session_id and session_id in self._store:
+            return session_id
+        sid = session_id or uuid.uuid4().hex
+        if sid not in self._store:
+            self._store[sid] = {"apn": None, "parcel_ctx": None, "ts": time.time()}
+        return sid
+
+    def set_parcel(self, session_id: str, apn: Optional[str], ctx: Optional[Dict[str, Any]]) -> None:
+        entry = self._store.setdefault(session_id, {})
+        entry["apn"] = apn
+        entry["parcel_ctx"] = ctx
+        entry["ts"] = time.time()
+
+    def get_parcel(self, session_id: str) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+        entry = self._store.get(session_id) or {}
+        return entry.get("apn"), entry.get("parcel_ctx")
