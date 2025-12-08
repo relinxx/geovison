@@ -13,7 +13,10 @@ from chromadb.utils import embedding_functions
 from pypdf import PdfReader
 from chromadb.config import Settings
 
-
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
 
 try:
     from openai import OpenAI
@@ -58,13 +61,38 @@ class RagService:
         openai_model: str = "gpt-4o-mini",
         embedding_model: str = "text-embedding-3-small",
     ) -> None:
+        # Load .env file from zoning agent directory if dotenv is available
+        if load_dotenv is not None:
+            # Get the directory where this file (rag_service.py) is located
+            current_file = Path(__file__).resolve()
+            # Go up to the zoning_agent directory
+            zoning_agent_dir = current_file.parent
+            # Look for .env file in zoning_agent directory or src subdirectory
+            env_paths = [
+                zoning_agent_dir / ".env",
+                zoning_agent_dir / "src" / ".env",
+            ]
+            for env_path in env_paths:
+                if env_path.exists():
+                    load_dotenv(dotenv_path=env_path, override=False)
+                    break
+            else:
+                # If no .env found, try loading from current directory (standard behavior)
+                load_dotenv()
+        
         self.persist_dir = Path(persist_dir)
         self.persist_dir.mkdir(parents=True, exist_ok=True)
 
         # Initialize Chroma persistent client and collection
         self.client = chromadb.PersistentClient(path=str(self.persist_dir))
+        
+        # ChromaDB's OpenAIEmbeddingFunction expects CHROMA_OPENAI_API_KEY env var
+        # Load from OPENAI_API_KEY if CHROMA_OPENAI_API_KEY is not set
+        openai_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("CHROMA_OPENAI_API_KEY")
+        if openai_key and "CHROMA_OPENAI_API_KEY" not in os.environ:
+            os.environ["CHROMA_OPENAI_API_KEY"] = openai_key
+        
         self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
-            api_key=os.environ.get("OPENAI_API_KEY", ""),
             model_name=embedding_model,
         )
         try:

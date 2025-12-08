@@ -1,7 +1,8 @@
-import { MapContainer, TileLayer, GeoJSON } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import type { ParcelSuitabilityScores } from '../../types';
+import { Loader2 } from 'lucide-react';
 
 interface ParcelMapProps {
   geoJsonUrl: string;
@@ -14,6 +15,12 @@ interface ParcelMapProps {
   zoningProperty?: string;
   /** Values to exclude for zoningProperty (e.g., '', 'UNKNOWN', null). */
   zoningExcludeValues?: Array<string | null | undefined>;
+  /** Show plan overlays */
+  showPlanOverlays?: boolean;
+  /** Plan overlay data (GeoJSON) */
+  planOverlayData?: any;
+  /** Callback when total parcels count is determined */
+  onTotalParcelsCount?: (count: number) => void;
 }
 
 interface FeatureProperties {
@@ -23,19 +30,126 @@ interface FeatureProperties {
   [key: string]: any;
 }
 
-export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, onlyWithZoning = false, zoningProperty = 'ZONING_CODE', zoningExcludeValues = ['', 'UNKNOWN', null, undefined] }: ParcelMapProps) {
-  const [data, setData] = useState<any | null>(null);
-
+// Component to handle viewport-based lazy loading
+function LazyGeoJSONLayer({ 
+  data, 
+  styleFeature, 
+  onEachFeature,
+  mapBounds 
+}: { 
+  data: any; 
+  styleFeature: any; 
+  onEachFeature: any;
+  mapBounds: any;
+}) {
+  const map = useMap();
+  const [visibleFeatures, setVisibleFeatures] = useState<any[]>([]);
+  
   useEffect(() => {
+    if (!data?.features) return;
+    
+    // Filter features within current viewport bounds
+    const bounds = map.getBounds();
+    const filtered = data.features.filter((feature: any) => {
+      if (!feature.geometry?.coordinates) return false;
+      // Simple bbox check for performance
+      const coords = feature.geometry.coordinates[0];
+      if (!coords || coords.length === 0) return false;
+      
+      // Check if any coordinate is within bounds
+      return coords.some((coord: [number, number]) => {
+        return bounds.contains([coord[1], coord[0]]);
+      });
+    });
+    
+    setVisibleFeatures(filtered);
+  }, [data, map, mapBounds]);
+  
+  const visibleData = useMemo(() => ({
+    ...data,
+    features: visibleFeatures
+  }), [data, visibleFeatures]);
+  
+  if (visibleFeatures.length === 0) return null;
+  
+  return (
+    <GeoJSON
+      data={visibleData}
+      style={styleFeature}
+      onEachFeature={onEachFeature}
+    />
+  );
+}
+
+export function ParcelMap({ 
+  geoJsonUrl, 
+  scoresById, 
+  colorMode, 
+  onParcelSelect, 
+  onlyWithZoning = false, 
+  zoningProperty = 'ZONING_CODE', 
+  zoningExcludeValues = ['', 'UNKNOWN', null, undefined],
+  showPlanOverlays = false,
+  planOverlayData,
+  onTotalParcelsCount
+}: ParcelMapProps) {
+  const [data, setData] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [mapBounds, setMapBounds] = useState<any>(null);
+  const previousDataRef = useRef<any>(null);
+
+  // Lazy load GeoJSON data
+  useEffect(() => {
+    setLoading(true);
     fetch(geoJsonUrl)
       .then((res) => res.json())
-      .then((json) => setData(json))
+      .then((json) => {
+        setData(json);
+        // Notify parent of total count
+        if (onTotalParcelsCount && json?.features) {
+          onTotalParcelsCount(json.features.length);
+        }
+        setLoading(false);
+      })
       .catch((err) => {
         console.error('Failed to load parcels GeoJSON:', err);
+        setLoading(false);
       });
-  }, [geoJsonUrl]);
+  }, [geoJsonUrl, onTotalParcelsCount]);
 
-  const styleFeature = (feature: any) => {
+  // Efficient GeoJSON diff - only update when data actually changes
+  const processedData = useMemo(() => {
+    if (!data) return null;
+    
+    // Check if data has actually changed
+    if (previousDataRef.current === data) {
+      return previousDataRef.current;
+    }
+    
+    // Optionally filter features to only those with zoning info
+    let renderData = data;
+    if (onlyWithZoning && data && Array.isArray(data.features)) {
+      const excludeSet = new Set(
+        zoningExcludeValues.map((v) => (typeof v === 'string' ? v.toUpperCase().trim() : v))
+      );
+      const filtered = data.features.filter((f: any) => {
+        const props = (f && f.properties) || {};
+        const val = props[zoningProperty];
+        if (val === null || val === undefined) return false;
+        if (typeof val === 'string') {
+          const norm = val.toUpperCase().trim();
+          return !excludeSet.has(norm) && norm.length > 0;
+        }
+        return true;
+      });
+      renderData = { ...data, features: filtered };
+    }
+    
+    previousDataRef.current = renderData;
+    return renderData;
+  }, [data, onlyWithZoning, zoningProperty, zoningExcludeValues]);
+
+  const styleFeature = useCallback((feature: any) => {
     const props: FeatureProperties = feature.properties || {};
     const apn = String(props.APN ?? '');
     const scores = scoresById.get(apn);
@@ -83,57 +197,85 @@ export function ParcelMap({ geoJsonUrl, scoresById, colorMode, onParcelSelect, o
       fillOpacity: 0.3,
       fillColor: '#1f2937',
     };
-  };
+  }, [scoresById, colorMode]);
 
-  if (!data) return null;
-
-  // Optionally filter features to only those with zoning info
-  let renderData = data;
-  if (onlyWithZoning && data && Array.isArray(data.features)) {
-    const excludeSet = new Set(
-      zoningExcludeValues.map((v) => (typeof v === 'string' ? v.toUpperCase().trim() : v))
-    );
-    const filtered = data.features.filter((f: any) => {
-      const props = (f && f.properties) || {};
-      const val = props[zoningProperty];
-      if (val === null || val === undefined) return false;
-      if (typeof val === 'string') {
-        const norm = val.toUpperCase().trim();
-        return !excludeSet.has(norm) && norm.length > 0;
+  const handleEachFeature = useCallback((feature: any, layer: any) => {
+    const props: FeatureProperties = (feature.properties || {}) as FeatureProperties;
+    const apn = String(props.APN ?? '');
+    if (!apn) return;
+    layer.on('click', () => {
+      if (onParcelSelect) {
+        onParcelSelect(apn, props);
       }
-      return true; // non-string, present values count as valid
     });
-    renderData = { ...data, features: filtered };
-  }
+  }, [onParcelSelect]);
+
+  // Update bounds when map moves for lazy loading
+  const MapBoundsTracker = () => {
+    const map = useMap();
+    
+    useEffect(() => {
+      const updateBounds = () => {
+        setMapBounds(map.getBounds());
+      };
+      
+      map.on('moveend', updateBounds);
+      map.on('zoomend', updateBounds);
+      updateBounds();
+      
+      return () => {
+        map.off('moveend', updateBounds);
+        map.off('zoomend', updateBounds);
+      };
+    }, [map]);
+    
+    return null;
+  };
 
   // Rough center on San Diego; adjust zoom as needed
   const center: [number, number] = [32.8, -117.0];
 
   return (
-    <MapContainer
-      center={center}
-      zoom={10}
-      style={{ width: '100%', height: '100%' }}
-      scrollWheelZoom={true}
-    >
-      <TileLayer
-        attribution='&copy; OpenStreetMap contributors'
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-      <GeoJSON
-        data={renderData}
-        style={styleFeature as any}
-        onEachFeature={(feature, layer) => {
-          const props: FeatureProperties = (feature.properties || {}) as FeatureProperties;
-          const apn = String(props.APN ?? '');
-          if (!apn) return;
-          layer.on('click', () => {
-            if (onParcelSelect) {
-              onParcelSelect(apn, props);
-            }
-          });
-        }}
-      />
-    </MapContainer>
+    <div className="relative w-full h-full">
+      {loading && (
+        <div className="absolute inset-0 bg-[#0B1E39]/80 flex items-center justify-center z-[1000]">
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="w-8 h-8 text-[#4FFFA7] animate-spin" />
+            <span className="text-sm text-[#D8E2F0]">Loading parcels...</span>
+          </div>
+        </div>
+      )}
+      <MapContainer
+        center={center}
+        zoom={10}
+        style={{ width: '100%', height: '100%' }}
+        scrollWheelZoom={true}
+      >
+        <TileLayer
+          attribution='&copy; OpenStreetMap contributors'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <MapBoundsTracker />
+        {processedData && (
+          <GeoJSON
+            key={`parcels-${processedData.features?.length || 0}`}
+            data={processedData}
+            style={styleFeature as any}
+            onEachFeature={handleEachFeature}
+          />
+        )}
+        {showPlanOverlays && planOverlayData && (
+          <GeoJSON
+            data={planOverlayData}
+            style={{
+              color: '#4FFFA7',
+              weight: 2,
+              fillOpacity: 0.1,
+              fillColor: '#4FFFA7',
+            }}
+          />
+        )}
+      </MapContainer>
+    </div>
   );
 }
