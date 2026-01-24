@@ -37,6 +37,22 @@ Thumbs.db
 *.pid
 *.seed
 *.tgz
+*.lrf
+
+# GIS data files (large, generated)
+*.geojson
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.qmd
+*.zip
+*.tif
+*.tiff
+
+*.json
+*.sqlite3
 
 # Optional lock files (if you prefer not to track)
 package-lock.json
@@ -58,9 +74,15 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+myvenv/
 
+# Large GIS data for environment agent (kept local only)
+backend/agent/environment_agent/data/
+frontend/public/parcels_env_risk_clipped.geojson
 # OS/editor junk
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+.bin
+*.bin
