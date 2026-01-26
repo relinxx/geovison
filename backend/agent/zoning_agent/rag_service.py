@@ -416,6 +416,24 @@ class RagService:
                 "vector_score": score,
                 "keyword_score": 0.0
             }
+
+        # Hybrid: add keyword search
+        if hybrid:
+            # Simple keyword search using where_document contains
+            query_lower = query.lower()
+            keywords = re.findall(r'\b\w+\b', query_lower)
+            # Use the most important keywords (nouns, etc.), but for simplicity, all
+            keyword_results = self.collection.query(
+                query_texts=[query],  # Chroma can do text query
+                n_results=over_k,
+                where=where_filter if where_filter else None,
+            )
+            kw_ids = keyword_results.get("ids", [[]])[0]
+            kw_docs = keyword_results.get("documents", [[]])[0]
+            kw_metas = keyword_results.get("metadatas", [[]])[0]
+            kw_dists = keyword_results.get("distances", [[]])[0]
+
+            
     def _split_with_sections(self, text: str) -> List[str]:
         """Split text respecting section boundaries."""
         # Split on section headers (§1300, Section 1300, etc.)
