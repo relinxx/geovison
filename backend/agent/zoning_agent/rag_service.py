@@ -398,7 +398,24 @@ class RagService:
             metadatas=[metadatas[i] for i in to_add],
         )
         return len(to_add)
+    
 
+    vector_ids = q_vector.get("ids", [[]])[0]
+        vector_docs = q_vector.get("documents", [[]])[0]
+        vector_metas = q_vector.get("metadatas", [[]])[0]
+        vector_dists = q_vector.get("distances", [[]])[0]
+
+        results = {}
+
+        # Add vector results
+        for _id, doc, meta, dist in zip(vector_ids, vector_docs, vector_metas, vector_dists):
+            score = 1.0 - (dist if dist is not None else 0.0)
+            results[_id] = {
+                "text": doc,
+                "metadata": meta or {},
+                "vector_score": score,
+                "keyword_score": 0.0
+            }
     def _split_with_sections(self, text: str) -> List[str]:
         """Split text respecting section boundaries."""
         # Split on section headers (§1300, Section 1300, etc.)
