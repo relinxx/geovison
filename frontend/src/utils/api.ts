@@ -5,6 +5,8 @@ import {
   GeoJSONExport,
   ParcelGeoJSONExport,
   ParcelSuitabilityScore,
+  SpatialOptimizeRequest,
+  SpatialOptimizationResponse,
 } from '../types';
 
 // Use Vite env variable pattern instead of Node's `process.env`.
@@ -37,15 +39,23 @@ class ApiClient {
         },
       });
 
+      const responseText = await response.text();
+
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`API Error [${response.status}]:`, errorText);
+        console.error(`API Error [${response.status}]:`, responseText);
         throw new Error(
-          `API request failed: ${response.status} ${response.statusText} - ${errorText}`
+          `API request failed: ${response.status} ${response.statusText} - ${responseText}`
         );
       }
 
-      return response.json();
+      try {
+        return JSON.parse(responseText) as T;
+      } catch (parseError: any) {
+        const preview = responseText.slice(0, 280);
+        throw new Error(
+          `Invalid JSON response from ${endpoint}: ${parseError?.message || parseError}. Response preview: ${preview}`
+        );
+      }
     } catch (error) {
       // Handle network errors (CORS, connection refused, etc.)
       if (error instanceof TypeError && error.message.includes('fetch')) {
@@ -136,6 +146,18 @@ class ApiClient {
     return this.request<ParcelGeoJSONExport>('/predict_suitability', {
       method: 'POST',
       body: JSON.stringify({ parcels: geojson.features }),
+    });
+  }
+
+  /**
+   * Run Spatial Agent NSGA-II optimization and return K Pareto plans.
+   */
+  async optimizeSpatialPlans(
+    payload: SpatialOptimizeRequest
+  ): Promise<SpatialOptimizationResponse> {
+    return this.request<SpatialOptimizationResponse>('/spatial/optimize', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   }
 }

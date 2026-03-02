@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ParcelMap } from '../components/map/ParcelMap';
-import { SuitabilityLegend } from '../components/SuitabilityLegend';
 import { ParcelInfoSidebar } from '../components/sidebar/ParcelInfoSidebar';
-import { ParcelControlsSidebar } from '../components/sidebar/ParcelControlsSidebar';
-import { Metrics, LandUseZone, Parcel, ParcelSuitabilityScores, LandUseAssignment } from '../types';
+import { SpatialPlannerSidebar } from '../components/sidebar/SpatialPlannerSidebar';
+import {
+  Metrics,
+  LandUseZone,
+  Parcel,
+  ParcelSuitabilityScores,
+  LandUseAssignment,
+  LandUseMixTargets,
+  SpatialOptimizationPlan,
+} from '../types';
 import { toast } from 'sonner';
+import { apiClient } from '../utils/api';
 
 interface HomePageProps {
   metrics: Metrics;
@@ -20,6 +28,11 @@ interface HomePageProps {
   selectedParcels: string[];
   onParcelsChange: (parcels: Parcel[]) => void;
   onParcelSelection: (selectedIds: string[]) => void;
+  generatedPlans: SpatialOptimizationPlan[];
+  objectiveNames: string[];
+  activePlanIndex: number;
+  onActivePlanIndexChange: (index: number) => void;
+  onPlansGenerated: (plans: SpatialOptimizationPlan[], objectiveNames: string[]) => void;
 }
 
 type ColorMode =
@@ -45,6 +58,11 @@ export function HomePage({
   selectedParcels,
   onParcelsChange,
   onParcelSelection,
+  generatedPlans,
+  objectiveNames,
+  activePlanIndex,
+  onActivePlanIndexChange,
+  onPlansGenerated,
 }: HomePageProps) {
   // D2/D3: State for suitability scores and color mode
   const [suitabilityScores, setSuitabilityScores] = useState<
@@ -58,10 +76,177 @@ export function HomePage({
   const [selectedParcelProps, setSelectedParcelProps] = useState<any | null>(null);
   const [totalParcels, setTotalParcels] = useState<number>(0);
   const [showPlanOverlays, setShowPlanOverlays] = useState(false);
+  const [allMapFeatures, setAllMapFeatures] = useState<any[]>([]);
+  const [mixTargets, setMixTargets] = useState<LandUseMixTargets>({
+    residential: 35,
+    commercial: 25,
+    industrial: 20,
+    green: 20,
+  });
+  const [numOutputPlans, setNumOutputPlans] = useState<number>(5);
+  const [plannerErrorMessage, setPlannerErrorMessage] = useState<string | null>(null);
+
+  const normalizeTargetMix = (mix: LandUseMixTargets): Record<string, number> => {
+    const total = mix.residential + mix.commercial + mix.industrial + mix.green;
+    const safeTotal = total > 0 ? total : 1;
+    return {
+      residential: mix.residential / safeTotal,
+      commercial: mix.commercial / safeTotal,
+      industrial: mix.industrial / safeTotal,
+      green: mix.green / safeTotal,
+    };
+  };
+
+  const extractFeatureParcelId = (feature: any): string => {
+    const props = feature?.properties || {};
+    const candidates = [
+      props.APN,
+      props.apn,
+      props.parcel_id,
+      props.parcelId,
+      props.PARCELID,
+      props.PARNO,
+      props.id,
+      props.OBJECTID,
+      feature?.id,
+    ];
+    for (const value of candidates) {
+      if (value !== null && value !== undefined) {
+        const id = String(value).trim();
+        if (id) return id;
+      }
+    }
+    return '';
+  };
 
   // Generate optimized land use plan
   const handleGenerateLandUsePlan = async () => {
-    toast.info('Land use plan generation is not yet wired for the map-based parcels.');
+    if (selectedParcels.length === 0) {
+      toast.error('Select at least one parcel before generating plans.');
+      return;
+    }
+
+    const selectedParcelSet = new Set(selectedParcels);
+    const selectedFeatures = allMapFeatures.filter((feature) =>
+      selectedParcelSet.has(extractFeatureParcelId(feature))
+    );
+
+    if (selectedFeatures.length === 0) {
+      toast.error('Selected parcels were not found in loaded map data.');
+      return;
+    }
+
+    const parcelCount = selectedFeatures.length;
+    if (parcelCount > 3000) {
+      toast.error(
+        `You selected ${parcelCount} parcels. Please reduce selection to 3000 or fewer for interactive planning.`
+      );
+      return;
+    }
+
+    let effectivePopulationSize = 30;
+    let effectiveGenerations = 20;
+    let effectiveIncludeAdjacency = true;
+
+    if (parcelCount > 1500) {
+      effectivePopulationSize = 20;
+      effectiveGenerations = 12;
+      effectiveIncludeAdjacency = false;
+    } else if (parcelCount > 800) {
+      effectivePopulationSize = 24;
+      effectiveGenerations = 14;
+      effectiveIncludeAdjacency = false;
+    } else if (parcelCount > 400) {
+      effectivePopulationSize = 28;
+      effectiveGenerations = 16;
+      effectiveIncludeAdjacency = true;
+    }
+
+    if (parcelCount > 400) {
+      toast.info(
+        `Large run (${parcelCount} parcels): using ${effectivePopulationSize} population and ${effectiveGenerations} generations for faster response.`
+      );
+    }
+
+    setIsGeneratingPlan(true);
+    setPlannerErrorMessage(null);
+    onPlansGenerated([], []);
+    const debugRunId = `spatial-plan-${Date.now()}`;
+    console.time(debugRunId);
+    console.info('[SpatialPlanner] Starting optimization request', {
+      selected_parcel_count: parcelCount,
+      population_size: effectivePopulationSize,
+      generations: effectiveGenerations,
+      include_adjacency: effectiveIncludeAdjacency,
+      num_output_plans: numOutputPlans,
+    });
+
+    try {
+      const response = await apiClient.optimizeSpatialPlans({
+        parcels: selectedFeatures,
+        target_mix: normalizeTargetMix(mixTargets),
+        num_output_plans: numOutputPlans,
+        population_size: effectivePopulationSize,
+        generations: effectiveGenerations,
+        include_adjacency: effectiveIncludeAdjacency,
+        adjacency_predicate: 'touches',
+        debug: true,
+        progress_every_generations: 10,
+        interactive_mode: true,
+      });
+      console.info('[SpatialPlanner] Optimization response received', {
+        request_id: response.settings?.request_id,
+        elapsed_seconds: response.settings?.elapsed_seconds,
+        plans: response.plans?.length,
+      });
+      if (response.debug_timeline && response.debug_timeline.length > 0) {
+        console.table(response.debug_timeline);
+      }
+
+      onPlansGenerated(response.plans, response.objective_names);
+      if (response.plans.length > 0) {
+        onActivePlanIndexChange(0);
+      }
+
+      // Keep first plan decoded in local map state for future map overlays/modes.
+      const firstPlan = response.plans[0];
+      if (firstPlan) {
+        const nextPlan = new Map<string, LandUseAssignment>();
+        for (const assignment of firstPlan.assignments) {
+          const label = String(assignment.use_label).toLowerCase();
+          if (
+            label === 'residential' ||
+            label === 'commercial' ||
+            label === 'industrial' ||
+            label === 'green'
+          ) {
+            nextPlan.set(assignment.parcel_id, label as LandUseAssignment);
+          }
+        }
+        setLandUsePlan(nextPlan);
+      }
+
+      toast.success(`Generated ${response.plans.length} spatial plans.`);
+      if (response.settings?.elapsed_seconds) {
+        toast.info(`Optimization completed in ${response.settings.elapsed_seconds.toFixed(1)}s.`);
+      }
+      if (response.warnings && response.warnings.length > 0) {
+        for (const warning of response.warnings) {
+          toast.info(warning);
+        }
+      }
+    } catch (error: any) {
+      const message =
+        typeof error?.message === 'string'
+          ? error.message
+          : 'Spatial plan generation failed';
+      console.error('[SpatialPlanner] Optimization failed', error);
+      setPlannerErrorMessage(message);
+      toast.error(message);
+    } finally {
+      console.timeEnd(debugRunId);
+      setIsGeneratingPlan(false);
+    }
   };
   return (
     <DashboardLayout
@@ -73,11 +258,22 @@ export function HomePage({
       <div className="flex-1 flex flex-col h-full">
         <div className="flex-1 flex gap-4 h-full">
           {/* Controls Sidebar (Left) */}
-          <ParcelControlsSidebar
+          <SpatialPlannerSidebar
             showPlanOverlays={showPlanOverlays}
             onTogglePlanOverlays={setShowPlanOverlays}
             totalParcels={totalParcels}
             selectedParcels={selectedParcels}
+            mixTargets={mixTargets}
+            onMixTargetChange={setMixTargets}
+            numOutputPlans={numOutputPlans}
+            onNumOutputPlansChange={setNumOutputPlans}
+            onGeneratePlans={handleGenerateLandUsePlan}
+            isGeneratingPlans={isGeneratingPlan}
+            generatedPlans={generatedPlans}
+            objectiveNames={objectiveNames}
+            selectedPlanIndex={activePlanIndex}
+            onSelectPlan={onActivePlanIndexChange}
+            errorMessage={plannerErrorMessage}
           />
 
           {/* Main Content Area - Map */}
@@ -93,22 +289,32 @@ export function HomePage({
                   geoJsonUrl="/parcels_env_risk_clipped.geojson"
                   scoresById={suitabilityScores}
                   colorMode={colorMode as any}
+                  selectedParcelIds={selectedParcels}
                   onParcelSelect={(apn, props) => {
+                    const alreadySelected = selectedParcels.includes(apn);
+                    if (alreadySelected) {
+                      onParcelSelection(selectedParcels.filter((id) => id !== apn));
+                      if (selectedParcelApn === apn) {
+                        setSelectedParcelApn(null);
+                        setSelectedParcelProps(null);
+                      }
+                      toast.info(`Parcel ${apn} deselected`, {
+                        duration: 2000,
+                      });
+                      return;
+                    }
+
                     setSelectedParcelApn(apn);
                     setSelectedParcelProps(props);
-                    
-                    // Show toast notification
+                    onParcelSelection([...selectedParcels, apn]);
+
                     toast.success(`Parcel ${apn} selected`, {
                       description: 'Parcel details are now available in the sidebar',
                       duration: 3000,
                     });
-                    
-                    // Update selected parcels list
-                    if (!selectedParcels.includes(apn)) {
-                      onParcelSelection([...selectedParcels, apn]);
-                    }
                   }}
                   showPlanOverlays={showPlanOverlays}
+                  onFeaturesLoaded={setAllMapFeatures}
                   onTotalParcelsCount={(count) => {
                     setTotalParcels(count);
                   }}

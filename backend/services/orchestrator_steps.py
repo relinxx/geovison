@@ -10,8 +10,10 @@ from pathlib import Path
 import pandas as pd
 
 from agent.environment_agent.agent import SuitabilityAgent
+from agent.spatial_agent.spatial.config import NSGA2Config, SpatialConfig
+from agent.spatial_agent.spatial.optimizer import SpatialOptimizer
+from agent.spatial_agent.spatial.types import ParcelRecord
 from agent.zoning_agent.rag_service import RagService
-from utils.features import attach_features
 
 logger = logging.getLogger(__name__)
 
@@ -213,10 +215,7 @@ async def merge_outputs(env_data: Dict[str, Any], zoning_data: Dict[str, Any]) -
 
 async def run_spatial_stage(unified_data: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Run spatial generation stage (placeholder).
-    
-    This is a stub for future spatial agent integration.
-    Currently returns a placeholder response.
+    Run spatial optimization stage using the NSGA-II Spatial Agent.
     
     Parameters
     ----------
@@ -226,22 +225,88 @@ async def run_spatial_stage(unified_data: Dict[str, Any]) -> Dict[str, Any]:
     Returns
     -------
     Dict[str, Any]
-        Spatial stage results (placeholder)
+        Spatial stage optimization results
     """
-    logger.info("[SPATIAL] Starting spatial stage (placeholder)")
+    logger.info("[SPATIAL] Starting spatial optimization stage")
     
     try:
-        # Placeholder implementation
-        # In production, this would call the SpatialAgent
-        parcel_count = unified_data.get("parcel_count", 0)
-        
-        logger.info(f"[SPATIAL] Completed spatial stage (placeholder) for {parcel_count} parcels")
-        
+        unified_results = unified_data.get("unified_results", [])
+        if not unified_results:
+            return {
+                "stage": "spatial",
+                "parcel_count": 0,
+                "plans": [],
+                "objective_names": [],
+                "note": "No merged parcel data available for spatial optimization.",
+            }
+
+        parcels: list[ParcelRecord] = []
+        for index, item in enumerate(unified_results):
+            parcel_id = str(item.get("parcel_id") or f"parcel-{index}")
+            suitability = item.get("suitability", {}) or {}
+            try:
+                risk = float(suitability.get("environmental_risk", 0.0) or 0.0)
+            except (TypeError, ValueError):
+                risk = 0.0
+
+            parcels.append(
+                ParcelRecord(
+                    parcel_id=parcel_id,
+                    area_m2=1.0,  # No geometry in orchestrator payload; keep neutral area.
+                    centroid_x=0.0,
+                    centroid_y=0.0,
+                    risk_score_norm=risk,
+                    suitability={
+                        "residential": float(suitability.get("residential", 0.0) or 0.0),
+                        "commercial": float(suitability.get("commercial", 0.0) or 0.0),
+                        "industrial": float(suitability.get("industrial", 0.0) or 0.0),
+                        "green": float(suitability.get("green", 0.0) or 0.0),
+                    },
+                    allowed_use_codes=(),  # No parcel-level zoning codes in this stage payload yet.
+                )
+            )
+
+        optimizer = SpatialOptimizer(
+            config=SpatialConfig(
+                nsga2=NSGA2Config(
+                    population_size=40,
+                    generations=30,
+                    num_output_plans=5,
+                    random_seed=42,
+                )
+            )
+        )
+        result = optimizer.optimize(parcels=parcels)
+
+        plan_dicts: list[dict[str, Any]] = []
+        for plan in result.plans:
+            plan_dicts.append(
+                {
+                    "rank": plan.rank,
+                    "crowding_distance": plan.crowding_distance,
+                    "objectives": list(plan.objectives),
+                    "assignments": [
+                        {
+                            "parcel_id": assignment.parcel_id,
+                            "use_code": assignment.use_code,
+                            "use_label": assignment.use_label,
+                        }
+                        for assignment in plan.assignments
+                    ],
+                }
+            )
+
+        logger.info(
+            "[SPATIAL] Completed spatial stage for %s parcels with %s Pareto plans",
+            len(parcels),
+            len(plan_dicts),
+        )
+
         return {
             "stage": "spatial",
-            "parcel_count": parcel_count,
-            "spatial_features_generated": 0,
-            "note": "Spatial stage is currently a placeholder. Enable with enable_spatial=true in future versions."
+            "parcel_count": len(parcels),
+            "objective_names": list(result.objective_names),
+            "plans": plan_dicts,
         }
         
     except Exception as e:

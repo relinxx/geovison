@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+import time
 from typing import Any
 
 from shapely.geometry import Point, shape
@@ -183,20 +184,62 @@ def build_parcels_from_geojson(
 def build_adjacency_from_geojson(
     features: Sequence[Mapping[str, Any]],
     adjacency_predicate: str = "touches",
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
+    progress_interval: int = 50,
 ) -> AdjacencyMap:
     """Build an undirected parcel adjacency map from feature geometries."""
+    started_at = time.perf_counter()
     geometries = [_extract_geometry(feature) for feature in features]
     neighbors: dict[int, set[int]] = {idx: set() for idx in range(len(geometries))}
+    comparisons = 0
+
+    safe_progress_interval = max(1, int(progress_interval))
+    total = len(geometries)
+
+    def emit(event: dict[str, Any]) -> None:
+        if progress_callback is None:
+            return
+        try:
+            progress_callback(event)
+        except Exception:
+            return
+
+    emit(
+        {
+            "stage": "adjacency_started",
+            "total_items": total,
+            "elapsed_seconds": 0.0,
+            "predicate": adjacency_predicate,
+        }
+    )
 
     for left_idx in range(len(geometries)):
         left_geom = geometries[left_idx]
         if left_geom.is_empty:
             continue
 
+        if (
+            left_idx == 0
+            or (left_idx + 1) % safe_progress_interval == 0
+            or left_idx == total - 1
+        ):
+            elapsed = time.perf_counter() - started_at
+            emit(
+                {
+                    "stage": "adjacency_progress",
+                    "completed_items": left_idx + 1,
+                    "total_items": total,
+                    "progress_ratio": (left_idx + 1) / float(max(1, total)),
+                    "elapsed_seconds": elapsed,
+                    "comparisons": comparisons,
+                }
+            )
+
         for right_idx in range(left_idx + 1, len(geometries)):
             right_geom = geometries[right_idx]
             if right_geom.is_empty:
                 continue
+            comparisons += 1
 
             if adjacency_predicate == "intersects":
                 is_adjacent = left_geom.intersects(right_geom)
@@ -206,6 +249,18 @@ def build_adjacency_from_geojson(
             if is_adjacent:
                 neighbors[left_idx].add(right_idx)
                 neighbors[right_idx].add(left_idx)
+
+    edge_count = sum(len(values) for values in neighbors.values()) // 2
+    elapsed = time.perf_counter() - started_at
+    emit(
+        {
+            "stage": "adjacency_completed",
+            "total_items": total,
+            "elapsed_seconds": elapsed,
+            "comparisons": comparisons,
+            "edge_count": edge_count,
+        }
+    )
 
     return {idx: tuple(sorted(values)) for idx, values in neighbors.items()}
 

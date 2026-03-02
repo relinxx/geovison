@@ -15,18 +15,26 @@ Architecture:
 """
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+import time
+import uuid
+import math
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from agent.environment_agent.agent import SuitabilityAgent
-from agent.orchestrator_agent.orchestrator import OrchestratorAgent, JobStatus
 from agent.spatial_agent.agent import SpatialAgent
+from agent.spatial_agent.spatial.config import NSGA2Config, SpatialConfig
+from agent.spatial_agent.spatial.objectives import (
+    default_objectives,
+    make_land_use_balance_penalty,
+)
+from agent.spatial_agent.spatial.optimizer import SpatialOptimizer
+from routers.orchestrator import router as orchestrator_router
 from utils.features import FEATURE_SCHEMA, attach_features
 from utils.geojson_output import build_output_geojson
 from agent.zoning_agent.rag_service import RagService, ChatSessionStore
-import os
 import logging
 
 
@@ -41,10 +49,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mount orchestrator routes (plan/status/result).
+app.include_router(orchestrator_router)
+
 _agent: Optional[SuitabilityAgent] = None
 _rag: Optional[RagService] = None
 _chat_sessions = ChatSessionStore()
-_orchestrator: Optional[OrchestratorAgent] = None
 _spatial_agent: Optional[SpatialAgent] = None
 
 # Configure logging
@@ -136,36 +146,6 @@ class ZoningRagRequest(BaseModel):
     )
 
 
-class OrchestratorPlanRequest(BaseModel):
-    """
-    Request schema for creating orchestrator job plans.
-
-    The orchestrator creates multi-step workflows that coordinate different agents
-    to accomplish complex goals like full land-use analysis or spatial generation.
-
-    Supported goals:
-        - "suitability_analysis": Environmental risk and suitability prediction
-        - "spatial_generation": Generate spatial overlays (subdivisions, buffers, etc.)
-        - "full_analysis": Complete pipeline (environment + zoning + spatial)
-    """
-
-    goal: str = Field(
-        ...,
-        description="Workflow goal type. Options: 'suitability_analysis', "
-        "'spatial_generation', 'full_analysis'"
-    )
-    parcels: Optional[List[Any]] = Field(
-        None,
-        description="Optional array of GeoJSON Feature objects representing parcels. "
-        "If omitted, the orchestrator may use default or query-based parcel sets."
-    )
-    parameters: Optional[Dict[str, Any]] = Field(
-        None,
-        description="Additional workflow parameters. Example: "
-        "{'include_zoning': True, 'target_area': 1000.0}"
-    )
-
-
 class SpatialGenerateRequest(BaseModel):
     """
     Request schema for spatial data generation endpoint.
@@ -195,13 +175,74 @@ class SpatialGenerateRequest(BaseModel):
     )
 
 
+class SpatialOptimizeRequest(BaseModel):
+    """
+    Request schema for NSGA-II spatial land-use optimization.
+
+    This endpoint accepts parcel GeoJSON features and optimization settings:
+    - target_mix: desired land-use percentages (residential/commercial/industrial/green)
+    - num_output_plans: number of Pareto plans (k) to return
+    - population_size / generations: NSGA-II search controls
+    """
+
+    parcels: List[Any] = Field(
+        ...,
+        description="GeoJSON Feature array used as optimization candidates.",
+        min_length=1,
+    )
+    target_mix: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Desired land-use ratio weights keyed by use label.",
+    )
+    num_output_plans: int = Field(
+        5,
+        ge=1,
+        le=20,
+        description="Number of output plans (k) to return from the Pareto front.",
+    )
+    population_size: int = Field(
+        30,
+        ge=10,
+        le=500,
+        description="NSGA-II population size.",
+    )
+    generations: int = Field(
+        20,
+        ge=1,
+        le=500,
+        description="NSGA-II number of generations.",
+    )
+    include_adjacency: bool = Field(
+        True,
+        description="Whether to infer parcel adjacency and include fragmentation objective.",
+    )
+    adjacency_predicate: str = Field(
+        "touches",
+        pattern="^(touches|intersects)$",
+        description="Adjacency rule: 'touches' or 'intersects'.",
+    )
+    debug: bool = Field(
+        True,
+        description="Enable detailed progress logging for diagnostics.",
+    )
+    progress_every_generations: int = Field(
+        10,
+        ge=1,
+        le=100,
+        description="How frequently to emit NSGA-II generation progress updates.",
+    )
+    interactive_mode: bool = Field(
+        True,
+        description="Apply interactive runtime caps for UI responsiveness.",
+    )
+
+
 @app.get("/health", tags=["system"])
 def health_check() -> dict:
     """Simple health check endpoint."""
     return {"status": "ok"}
 
 
-@app.post("/predict_suitability", tags=["suitability"])
 @app.post("/predict_suitability", tags=["suitability"])
 def predict_suitability(request: ParcelRequest) -> dict:
     """
@@ -320,14 +361,6 @@ def predict_suitability(request: ParcelRequest) -> dict:
         )
 
 
-def get_orchestrator() -> OrchestratorAgent:
-    """Get or create the OrchestratorAgent instance."""
-    global _orchestrator
-    if _orchestrator is None:
-        _orchestrator = OrchestratorAgent()
-    return _orchestrator
-
-
 def get_spatial_agent() -> SpatialAgent:
     """Get or create the SpatialAgent instance."""
     global _spatial_agent
@@ -398,137 +431,6 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"RAG error: {e}")
 
 
-@app.post("/orchestrator/plan", tags=["orchestrator"])
-def orchestrator_plan(request: OrchestratorPlanRequest) -> Dict[str, Any]:
-    """
-    Create a job plan for orchestrating multi-agent workflows.
-    
-    Request:
-      POST /orchestrator/plan
-      {
-        "goal": "suitability_analysis",  # or "spatial_generation", "full_analysis"
-        "parcels": [...],  # Optional: GeoJSON features
-        "parameters": {
-          "include_zoning": true,
-          ...
-        }
-      }
-    
-    Response:
-      {
-        "job_id": "uuid",
-        "status": "planning",
-        "steps": [
-          {
-            "step_id": "env_suitability",
-            "agent": "environment",
-            "action": "predict",
-            "status": "pending",
-            ...
-          }
-        ],
-        "created_at": "2024-01-01T00:00:00"
-      }
-    """
-    try:
-        orchestrator = get_orchestrator()
-        
-        plan_request = {
-            "goal": request.goal,
-            "parcels": request.parcels or [],
-            "parameters": request.parameters or {}
-        }
-        
-        plan = orchestrator.plan(plan_request)
-        
-        # Convert plan to response dict
-        return {
-            "job_id": plan.job_id,
-            "status": plan.status.value,
-            "steps": [
-                {
-                    "step_id": step.step_id,
-                    "agent": step.agent,
-                    "action": step.action,
-                    "parameters": step.parameters,
-                    "dependencies": step.dependencies,
-                    "status": step.status.value
-                }
-                for step in plan.steps
-            ],
-            "created_at": plan.created_at.isoformat()
-        }
-    except Exception as e:
-        logging.error(f"Error creating orchestrator plan: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error creating plan: {str(e)}")
-
-
-@app.get("/orchestrator/status/{job_id}", tags=["orchestrator"])
-def orchestrator_status(job_id: str) -> Dict[str, Any]:
-    """
-    Get the status of a job plan.
-    
-    Response:
-      {
-        "job_id": "uuid",
-        "status": "running",  # pending, planning, running, completed, failed, cancelled
-        "steps": [
-          {
-            "step_id": "env_suitability",
-            "agent": "environment",
-            "action": "predict",
-            "status": "completed",
-            "started_at": "2024-01-01T00:00:00",
-            "completed_at": "2024-01-01T00:01:00",
-            "result": {...},
-            ...
-          }
-        ],
-        "created_at": "2024-01-01T00:00:00",
-        "started_at": "2024-01-01T00:00:00",
-        "completed_at": null,
-        "error": null
-      }
-    """
-    try:
-        orchestrator = get_orchestrator()
-        plan = orchestrator.get_status(job_id)
-        
-        if plan is None:
-            raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
-        
-        # Convert plan to response dict
-        response = {
-            "job_id": plan.job_id,
-            "status": plan.status.value,
-            "steps": [
-                {
-                    "step_id": step.step_id,
-                    "agent": step.agent,
-                    "action": step.action,
-                    "status": step.status.value,
-                    "dependencies": step.dependencies,
-                    "result": step.result,
-                    "error": step.error,
-                    "started_at": step.started_at.isoformat() if step.started_at else None,
-                    "completed_at": step.completed_at.isoformat() if step.completed_at else None
-                }
-                for step in plan.steps
-            ],
-            "created_at": plan.created_at.isoformat(),
-            "started_at": plan.started_at.isoformat() if plan.started_at else None,
-            "completed_at": plan.completed_at.isoformat() if plan.completed_at else None,
-            "error": plan.error
-        }
-        
-        return response
-    except HTTPException:
-        raise
-    except Exception as e:
-        logging.error(f"Error getting orchestrator status: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}")
-
-
 @app.post("/spatial/generate", tags=["spatial"])
 def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
     """
@@ -570,6 +472,265 @@ def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
     except Exception as e:
         logging.error(f"Error in spatial generation: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Spatial generation error: {str(e)}")
+
+
+@app.post("/spatial/optimize", tags=["spatial"])
+def spatial_optimize(request: SpatialOptimizeRequest) -> Dict[str, Any]:
+    """
+    Run Spatial Agent NSGA-II optimization and return top-k generated plans.
+
+    Request:
+      POST /spatial/optimize
+      {
+        "parcels": [...],                     # GeoJSON Feature array
+        "target_mix": {                       # optional desired percentages/weights
+          "residential": 0.35,
+          "commercial": 0.25,
+          "industrial": 0.20,
+          "green": 0.20
+        },
+        "num_output_plans": 5,               # k
+        "population_size": 80,
+        "generations": 100,
+        "include_adjacency": true,
+        "adjacency_predicate": "touches"
+      }
+    """
+    try:
+        started_at = time.perf_counter()
+        request_id = uuid.uuid4().hex[:8]
+        if not request.parcels:
+            raise HTTPException(status_code=400, detail="No parcels provided")
+
+        parcel_count = len(request.parcels)
+        warnings: List[str] = []
+        debug_timeline: List[Dict[str, Any]] = []
+
+        def progress_logger(event: Dict[str, Any]) -> None:
+            stage = str(event.get("stage", "unknown"))
+            elapsed_seconds = float(event.get("elapsed_seconds", 0.0) or 0.0)
+            entry = {
+                "stage": stage,
+                "elapsed_seconds": elapsed_seconds,
+                "generation": event.get("generation"),
+                "total_generations": event.get("total_generations"),
+                "progress_ratio": event.get("progress_ratio"),
+                "parcel_count": event.get("parcel_count"),
+                "feature_count": event.get("feature_count"),
+                "comparisons": event.get("comparisons"),
+                "edge_count": event.get("edge_count"),
+            }
+            debug_timeline.append(entry)
+
+            if request.debug:
+                details: List[str] = [f"stage={stage}", f"elapsed={elapsed_seconds:.2f}s"]
+                for key in (
+                    "generation",
+                    "total_generations",
+                    "progress_ratio",
+                    "feature_count",
+                    "parcel_count",
+                    "comparisons",
+                    "edge_count",
+                ):
+                    value = event.get(key)
+                    if value is not None:
+                        if key == "progress_ratio":
+                            try:
+                                details.append(f"{key}={float(value):.2%}")
+                            except (TypeError, ValueError):
+                                details.append(f"{key}={value}")
+                        else:
+                            details.append(f"{key}={value}")
+                logging.info("[spatial:%s] %s", request_id, " ".join(details))
+
+        progress_logger(
+            {
+                "stage": "request_received",
+                "elapsed_seconds": 0.0,
+                "parcel_count": parcel_count,
+            }
+        )
+
+        effective_population_size = request.population_size
+        effective_generations = request.generations
+        effective_include_adjacency = request.include_adjacency
+
+        if request.interactive_mode:
+            if parcel_count <= 20:
+                ui_cap_population = 24
+                ui_cap_generations = 12
+            elif parcel_count <= 100:
+                ui_cap_population = 30
+                ui_cap_generations = 20
+            elif parcel_count <= 400:
+                ui_cap_population = 40
+                ui_cap_generations = 25
+            elif parcel_count <= 800:
+                ui_cap_population = 35
+                ui_cap_generations = 18
+            else:
+                ui_cap_population = 30
+                ui_cap_generations = 12
+
+            capped_population = min(effective_population_size, ui_cap_population)
+            capped_generations = min(effective_generations, ui_cap_generations)
+            if (
+                capped_population != effective_population_size
+                or capped_generations != effective_generations
+            ):
+                warnings.append(
+                    "Interactive mode capped population/generations for faster response."
+                )
+            effective_population_size = capped_population
+            effective_generations = capped_generations
+
+        # Adjacency inference is O(n^2) with expensive geometry predicates.
+        if effective_include_adjacency and parcel_count > 800:
+            effective_include_adjacency = False
+            warnings.append(
+                "Adjacency disabled automatically for large parcel count to avoid long runtime."
+            )
+
+        # Keep interactive workloads bounded for UI requests.
+        max_work_units = 3_000_000  # parcel_count * population_size * generations
+        work_units = parcel_count * effective_population_size * effective_generations
+        if work_units > max_work_units:
+            scale = max_work_units / float(work_units)
+            scaled_generations = max(5, int(effective_generations * scale))
+            effective_generations = min(effective_generations, scaled_generations)
+
+            work_units = parcel_count * effective_population_size * effective_generations
+            if work_units > max_work_units:
+                scaled_population = max(10, int(max_work_units / (parcel_count * max(1, effective_generations))))
+                effective_population_size = min(effective_population_size, scaled_population)
+
+            warnings.append(
+                "Optimization settings were reduced automatically to keep response time interactive."
+            )
+        progress_logger(
+            {
+                "stage": "effective_settings",
+                "elapsed_seconds": time.perf_counter() - started_at,
+                "parcel_count": parcel_count,
+                "population_size": effective_population_size,
+                "generations": effective_generations,
+                "include_adjacency": effective_include_adjacency,
+            }
+        )
+
+        objectives = list(default_objectives())
+        normalized_target_mix: Dict[str, float] = {}
+
+        if request.target_mix:
+            cleaned_mix: Dict[str, float] = {}
+            for key, value in request.target_mix.items():
+                label = str(key).strip().lower()
+                try:
+                    numeric_value = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if numeric_value > 0.0:
+                    cleaned_mix[label] = numeric_value
+
+            if cleaned_mix:
+                total = sum(cleaned_mix.values())
+                normalized_target_mix = {
+                    label: value / total for label, value in cleaned_mix.items()
+                }
+                objectives.append(make_land_use_balance_penalty(normalized_target_mix))
+
+        optimizer = SpatialOptimizer(
+            config=SpatialConfig(
+                nsga2=NSGA2Config(
+                    population_size=effective_population_size,
+                    generations=effective_generations,
+                    num_output_plans=request.num_output_plans,
+                )
+            ),
+            objective_functions=tuple(objectives),
+        )
+
+        result = optimizer.optimize_geojson_features(
+            features=request.parcels,
+            include_adjacency=effective_include_adjacency,
+            adjacency_predicate=request.adjacency_predicate,
+            progress_callback=progress_logger,
+            progress_every_generations=request.progress_every_generations,
+        )
+
+        plans_payload: List[Dict[str, Any]] = []
+        for plan in result.plans:
+            crowding_distance = float(plan.crowding_distance)
+            if not math.isfinite(crowding_distance):
+                crowding_distance = 1e9
+
+            objective_values: List[float] = []
+            for raw_value in plan.objectives:
+                numeric_value = float(raw_value)
+                if not math.isfinite(numeric_value):
+                    numeric_value = 1e9
+                objective_values.append(numeric_value)
+
+            plans_payload.append(
+                {
+                    "rank": plan.rank,
+                    "crowding_distance": crowding_distance,
+                    "objectives": objective_values,
+                    "assignments": [
+                        {
+                            "parcel_id": assignment.parcel_id,
+                            "use_code": assignment.use_code,
+                            "use_label": assignment.use_label,
+                        }
+                        for assignment in plan.assignments
+                    ],
+                }
+            )
+
+        elapsed_seconds = time.perf_counter() - started_at
+        progress_logger(
+            {
+                "stage": "request_completed",
+                "elapsed_seconds": elapsed_seconds,
+                "parcel_count": parcel_count,
+                "plan_count": len(result.plans),
+            }
+        )
+        logging.info(
+            "Spatial optimize completed: request_id=%s parcels=%s pop=%s gen=%s adjacency=%s elapsed=%.2fs",
+            request_id,
+            parcel_count,
+            effective_population_size,
+            effective_generations,
+            effective_include_adjacency,
+            elapsed_seconds,
+        )
+
+        return {
+            "parcel_count": parcel_count,
+            "objective_names": list(result.objective_names),
+            "plans": plans_payload,
+            "settings": {
+                "num_output_plans": request.num_output_plans,
+                "population_size": effective_population_size,
+                "generations": effective_generations,
+                "include_adjacency": effective_include_adjacency,
+                "adjacency_predicate": request.adjacency_predicate,
+                "target_mix": normalized_target_mix,
+                "elapsed_seconds": elapsed_seconds,
+                "request_id": request_id,
+            },
+            "warnings": warnings,
+            "debug_timeline": debug_timeline if request.debug else [],
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error in spatial optimization: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Spatial optimization error: {str(e)}")
 
 
 if __name__ == "__main__":

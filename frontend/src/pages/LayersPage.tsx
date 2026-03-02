@@ -54,6 +54,7 @@ export function LayersPage({
                   geoJsonUrl="/parcels_unified.geojson"
                   scoresById={new Map()}
                   colorMode={"environmental_risk" as any}
+                  selectedParcelIds={selectedParcelApn ? [selectedParcelApn] : []}
                   onlyWithZoning={true}
                   zoningProperty="ZONING_CODE"
                   zoningExcludeValues={["", "UNKNOWN", null, undefined]}

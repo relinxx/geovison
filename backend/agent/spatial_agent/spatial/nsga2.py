@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import math
 import random
-from collections.abc import Iterable
+import time
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from .config import NSGA2Config
 from .types import Chromosome, Individual, ObjectiveFunction, OptimizationContext
@@ -18,12 +20,16 @@ class NSGA2:
         config: NSGA2Config,
         context: OptimizationContext,
         objectives: Iterable[ObjectiveFunction],
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        progress_every_generations: int = 10,
     ) -> None:
         self.config = config
         self.context = context
         self.objectives = tuple(objectives)
         if not self.objectives:
             raise ValueError("At least one objective function is required")
+        self._progress_callback = progress_callback
+        self._progress_every_generations = max(1, int(progress_every_generations))
 
         self._rng = random.Random(self.config.random_seed)
         self._use_count = len(self.context.land_use_labels)
@@ -36,18 +42,73 @@ class NSGA2:
 
     def evolve(self) -> list[Individual]:
         """Run NSGA-II and return the final ranked population."""
+        started_at = time.perf_counter()
+        self._emit_progress(
+            {
+                "stage": "nsga2_started",
+                "generation": 0,
+                "total_generations": self.config.generations,
+                "elapsed_seconds": 0.0,
+                "population_size": self.config.population_size,
+            }
+        )
+
         population = self._initialize_population()
         self._evaluate_population(population)
         self._rank_population(population)
 
-        for _ in range(self.config.generations):
+        self._emit_progress(
+            {
+                "stage": "nsga2_initialized",
+                "generation": 0,
+                "total_generations": self.config.generations,
+                "elapsed_seconds": time.perf_counter() - started_at,
+                "population_size": len(population),
+            }
+        )
+
+        for generation_index in range(self.config.generations):
             offspring = self._create_offspring(population)
             self._evaluate_population(offspring)
             combined = population + offspring
             population = self._select_survivors(combined)
 
+            generation = generation_index + 1
+            if (
+                generation == 1
+                or generation == self.config.generations
+                or generation % self._progress_every_generations == 0
+            ):
+                elapsed = time.perf_counter() - started_at
+                self._emit_progress(
+                    {
+                        "stage": "nsga2_generation",
+                        "generation": generation,
+                        "total_generations": self.config.generations,
+                        "progress_ratio": generation / float(self.config.generations),
+                        "elapsed_seconds": elapsed,
+                    }
+                )
+
         self._rank_population(population)
+        self._emit_progress(
+            {
+                "stage": "nsga2_completed",
+                "generation": self.config.generations,
+                "total_generations": self.config.generations,
+                "elapsed_seconds": time.perf_counter() - started_at,
+                "population_size": len(population),
+            }
+        )
         return self._sort_population(population)
+
+    def _emit_progress(self, event: dict[str, Any]) -> None:
+        if self._progress_callback is None:
+            return
+        try:
+            self._progress_callback(event)
+        except Exception:
+            return
 
     def _initialize_population(self) -> list[Individual]:
         return [

@@ -3,13 +3,14 @@ import { MainLayout } from './layouts/MainLayout';
 import { HomePage } from './pages/HomePage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { LayersPage } from './pages/LayersPage';
+import { PlanGalleryPage } from './pages/PlanGalleryPage';
 import { AgentDetailPanel } from './components/AgentDetailPanel';
 import { Toaster } from './components/ui/sonner';
 import { Layers, Users, Shield, Settings } from 'lucide-react';
 import { useSimulation } from './hooks/useSimulation';
 import { useMapControls } from './hooks/useMapControls';
 import { generateInitialZones } from './utils/simulation';
-import { ViewType, Metrics, Parcel } from './types';
+import { ViewType, Metrics, Parcel, SpatialOptimizationPlan } from './types';
 
 const INITIAL_METRICS: Metrics = {
   population: 5842,
@@ -25,6 +26,9 @@ export default function App() {
   const [selectedRegion] = useState<string>('Downtown District');
   const [selectedParcels, setSelectedParcels] = useState<string[]>([]);
   const [parcels, setParcels] = useState<Parcel[]>([]);
+  const [generatedPlans, setGeneratedPlans] = useState<SpatialOptimizationPlan[]>([]);
+  const [objectiveNames, setObjectiveNames] = useState<string[]>([]);
+  const [activePlanIndex, setActivePlanIndex] = useState<number>(0);
 
   const initialZones = generateInitialZones();
 
@@ -47,6 +51,19 @@ export default function App() {
     setZones((prev) => selectZone(zoneId, prev));
   };
 
+  const handlePlansGenerated = (
+    plans: SpatialOptimizationPlan[],
+    nextObjectiveNames: string[]
+  ) => {
+    setGeneratedPlans(plans);
+    setObjectiveNames(nextObjectiveNames);
+    if (plans.length === 0) {
+      setActivePlanIndex(0);
+    } else if (activePlanIndex >= plans.length) {
+      setActivePlanIndex(0);
+    }
+  };
+
 
   const children = (
     <>
@@ -66,6 +83,11 @@ export default function App() {
           selectedParcels={selectedParcels}
           onParcelsChange={setParcels}
           onParcelSelection={setSelectedParcels}
+          generatedPlans={generatedPlans}
+          objectiveNames={objectiveNames}
+          activePlanIndex={activePlanIndex}
+          onActivePlanIndexChange={setActivePlanIndex}
+          onPlansGenerated={handlePlansGenerated}
         />
       )}
 
@@ -75,6 +97,19 @@ export default function App() {
           simulationTime={simulationTime}
           zones={zones}
           selectedRegion={selectedRegion}
+        />
+      )}
+
+      {activeView === 'plans' && (
+        <PlanGalleryPage
+          metrics={metrics}
+          simulationTime={simulationTime}
+          zones={zones}
+          selectedRegion={selectedRegion}
+          generatedPlans={generatedPlans}
+          objectiveNames={objectiveNames}
+          activePlanIndex={activePlanIndex}
+          onActivePlanIndexChange={setActivePlanIndex}
         />
       )}
 

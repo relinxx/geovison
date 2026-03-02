@@ -1,4 +1,4 @@
-import { Home, Layers, Settings } from 'lucide-react';
+import { Home, Layers, LayoutGrid, Settings } from 'lucide-react';
 import { ViewType } from '../../types';
 
 interface SidebarProps {
@@ -10,6 +10,7 @@ export function Sidebar({ activeView, onViewChange }: SidebarProps) {
   const navItems: Array<{ id: ViewType; icon: typeof Home; label: string }> = [
     { id: 'home', icon: Home, label: 'Home' },
     { id: 'layers', icon: Layers, label: 'Layers' },
+    { id: 'plans', icon: LayoutGrid, label: 'Plan Gallery' },
     { id: 'settings', icon: Settings, label: 'Settings' },
   ];
 

@@ -3,7 +3,7 @@
 export type ZoneType = 'residential' | 'commercial' | 'industrial' | 'mixed' | 'green';
 export type MapStyle = 'satellite' | 'street' | 'landuse';
 export type SimulationSpeed = 'slow' | 'medium' | 'fast';
-export type ViewType = 'home' | 'layers' | 'agents' | 'constraints' | 'settings';
+export type ViewType = 'home' | 'layers' | 'plans' | 'agents' | 'constraints' | 'settings';
 
 export interface LandUseZone {
   id: string;
@@ -119,4 +119,65 @@ export interface ParcelLandUsePlan {
   parcelId: string;
   assignment: LandUseAssignment;
   confidence?: number;
+}
+
+export interface LandUseMixTargets {
+  residential: number;
+  commercial: number;
+  industrial: number;
+  green: number;
+}
+
+export interface SpatialOptimizationAssignment {
+  parcel_id: string;
+  use_code: number;
+  use_label: string;
+}
+
+export interface SpatialOptimizationPlan {
+  rank: number;
+  crowding_distance: number;
+  objectives: number[];
+  assignments: SpatialOptimizationAssignment[];
+}
+
+export interface SpatialOptimizeRequest {
+  parcels: any[];
+  target_mix: Partial<LandUseMixTargets>;
+  num_output_plans: number;
+  population_size?: number;
+  generations?: number;
+  include_adjacency?: boolean;
+  adjacency_predicate?: 'touches' | 'intersects';
+  debug?: boolean;
+  progress_every_generations?: number;
+  interactive_mode?: boolean;
+}
+
+export interface SpatialOptimizationResponse {
+  parcel_count: number;
+  objective_names: string[];
+  plans: SpatialOptimizationPlan[];
+  warnings?: string[];
+  debug_timeline?: Array<{
+    stage: string;
+    elapsed_seconds: number;
+    generation?: number;
+    total_generations?: number;
+    progress_ratio?: number;
+    parcel_count?: number;
+    feature_count?: number;
+    comparisons?: number;
+    edge_count?: number;
+  }>;
+  settings: {
+    num_output_plans: number;
+    population_size: number;
+    generations: number;
+    include_adjacency: boolean;
+    adjacency_predicate: 'touches' | 'intersects';
+    target_mix: Partial<LandUseMixTargets>;
+    elapsed_seconds?: number;
+    request_id?: string;
+  };
 }
