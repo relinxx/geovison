@@ -60,10 +60,28 @@ __pycache__/
 venv/
 myvenv/
 
+# Python build artifacts
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
 # Large GIS data (keep local; do not version)
 # Environment agent raw/outputs
 backend/agent/environment_agent/data/
 frontend/public/parcels_env_risk_clipped.geojson
+
+# GeoVision generated spatial outputs (can be very large)
+backend/outputs/
+backend/outputs/**/*.geojson
+backend/outputs/**/*.json
+backend/outputs/**/*.sqlite
+backend/outputs/**/*.db
 
 # Zoning agent generated outputs
 backend/agent/zoning_agent/data/outputs/*.geojson
@@ -76,6 +94,8 @@ frontend/public/parcels_unified.geojson
 
 # RAG persistent vector store
 backend/agent/zoning_agent/src/chroma_db/
+backend/agent/zoning_agent/src/chroma_db_backup_*/
+backend/agent/zoning_agent/src/chroma_db_fresh_*/
 # OS/editor junk
 .DS_Store
 Thumbs.db

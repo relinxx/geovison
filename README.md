@@ -4,11 +4,15 @@ A FastAPI-powered backend with a React/Vite frontend for parcel suitability anal
 
 ## Quick Start
 - Backend (Windows PowerShell):
-	- Ensure Python and Poetry are installed.
+	- Ensure Python 3.12+ is installed.
 	- Set `OPENAI_API_KEY` as a single-line value.
-	- Run backend:
+	- Setup and run backend:
 		```powershell
-		$env:OPENAI_API_KEY="sk-..."; poetry install; poetry run python -m uvicorn main:app --reload --port 8000
+		cd backend
+		python -m venv venv
+		venv\Scripts\activate
+		pip install -r requirements.txt
+		$env:OPENAI_API_KEY="sk-..."; python -m uvicorn main:app --reload --port 8000
 		```
 - Frontend:
 	- From `frontend/`: `npm install` then `npm run dev`.

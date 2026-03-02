@@ -19,6 +19,14 @@ interface ParcelMapProps {
   showPlanOverlays?: boolean;
   /** Plan overlay data (GeoJSON) */
   planOverlayData?: any;
+  /** Show spatial operations overlay */
+  showSpatialOverlay?: boolean;
+  /** Spatial operations overlay data (GeoJSON FeatureCollection) */
+  spatialOverlayData?: any;
+  /** Layout synthesis overlay layers keyed by layer name */
+  layoutOverlayLayers?: Record<string, any> | null;
+  /** Layout layer visibility map keyed by layer name */
+  layoutLayerVisibility?: Record<string, boolean> | null;
   /** Callback when total parcels count is determined */
   onTotalParcelsCount?: (count: number) => void;
 }
@@ -28,6 +36,32 @@ interface FeatureProperties {
   xgb_risk_score?: number;
   rule_risk_score?: number;
   [key: string]: any;
+}
+
+function MapBoundsTracker({ onBoundsChange }: { onBoundsChange: (bounds: any) => void }) {
+  const map = useMap();
+  const lastKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    const updateBounds = () => {
+      const b = map.getBounds();
+      const key = `${b.getWest().toFixed(6)},${b.getSouth().toFixed(6)},${b.getEast().toFixed(6)},${b.getNorth().toFixed(6)}`;
+      if (key === lastKeyRef.current) return;
+      lastKeyRef.current = key;
+      onBoundsChange(b);
+    };
+
+    map.on('moveend', updateBounds);
+    map.on('zoomend', updateBounds);
+    updateBounds();
+
+    return () => {
+      map.off('moveend', updateBounds);
+      map.off('zoomend', updateBounds);
+    };
+  }, [map, onBoundsChange]);
+
+  return null;
 }
 
 // Component to handle viewport-based lazy loading
@@ -91,6 +125,10 @@ export function ParcelMap({
   zoningExcludeValues = ['', 'UNKNOWN', null, undefined],
   showPlanOverlays = false,
   planOverlayData,
+  showSpatialOverlay = false,
+  spatialOverlayData,
+  layoutOverlayLayers = null,
+  layoutLayerVisibility = null,
   onTotalParcelsCount
 }: ParcelMapProps) {
   const [data, setData] = useState<any | null>(null);
@@ -210,27 +248,9 @@ export function ParcelMap({
     });
   }, [onParcelSelect]);
 
-  // Update bounds when map moves for lazy loading
-  const MapBoundsTracker = () => {
-    const map = useMap();
-    
-    useEffect(() => {
-      const updateBounds = () => {
-        setMapBounds(map.getBounds());
-      };
-      
-      map.on('moveend', updateBounds);
-      map.on('zoomend', updateBounds);
-      updateBounds();
-      
-      return () => {
-        map.off('moveend', updateBounds);
-        map.off('zoomend', updateBounds);
-      };
-    }, [map]);
-    
-    return null;
-  };
+  const handleBoundsChange = useCallback((b: any) => {
+    setMapBounds(b);
+  }, []);
 
   // Rough center on San Diego; adjust zoom as needed
   const center: [number, number] = [32.8, -117.0];
@@ -255,7 +275,7 @@ export function ParcelMap({
           attribution='&copy; OpenStreetMap contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <MapBoundsTracker />
+        <MapBoundsTracker onBoundsChange={handleBoundsChange} />
         {processedData && (
           <GeoJSON
             key={`parcels-${processedData.features?.length || 0}`}
@@ -274,6 +294,88 @@ export function ParcelMap({
               fillColor: '#4FFFA7',
             }}
           />
+        )}
+        {showSpatialOverlay && spatialOverlayData && (
+          <GeoJSON
+            data={spatialOverlayData}
+            style={{
+              color: '#f97316',
+              weight: 2,
+              fillOpacity: 0.12,
+              fillColor: '#f97316',
+            }}
+          />
+        )}
+
+        {layoutOverlayLayers && (
+          <>
+            {Object.entries(layoutOverlayLayers).map(([key, layerData]) => {
+              const visible = layoutLayerVisibility ? !!layoutLayerVisibility[key] : true;
+              if (!visible) return null;
+              if (!layerData) return null;
+
+              const isLine = key === 'roads' || key === 'networks';
+              const isDensity = key === 'density';
+              const color =
+                key === 'roads'
+                  ? '#60a5fa'
+                  : key === 'networks'
+                    ? '#a78bfa'
+                    : key === 'density'
+                      ? '#facc15'
+                      : '#34d399';
+
+              const densityStyle = (feature: any) => {
+                const props = (feature && feature.properties) || {};
+                const raw = Number(props.intensity);
+                const t = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+
+                // Simple sequential ramp: light yellow -> orange -> red
+                // t=0   -> #fef9c3
+                // t=0.5 -> #fdba74
+                // t=1   -> #ef4444
+                const lerp = (a: number, b: number, x: number) => Math.round(a + (b - a) * x);
+
+                const c0 = { r: 254, g: 249, b: 195 }; // #fef9c3
+                const c1 = { r: 253, g: 186, b: 116 }; // #fdba74
+                const c2 = { r: 239, g: 68, b: 68 }; // #ef4444
+
+                const mid = t <= 0.5;
+                const x = mid ? t / 0.5 : (t - 0.5) / 0.5;
+                const from = mid ? c0 : c1;
+                const to = mid ? c1 : c2;
+
+                const r = lerp(from.r, to.r, x);
+                const g = lerp(from.g, to.g, x);
+                const b = lerp(from.b, to.b, x);
+                const fillColor = `rgb(${r},${g},${b})`;
+
+                return {
+                  color: '#0b1220',
+                  weight: 1,
+                  fillOpacity: 0.55,
+                  fillColor,
+                };
+              };
+
+              return (
+                <GeoJSON
+                  key={`layout-${key}`}
+                  data={layerData as any}
+                  style={
+                    isDensity
+                      ? (densityStyle as any)
+                      : ({
+                          color,
+                          weight: isLine ? 3 : 2,
+                          fillOpacity: isLine ? 0 : 0.12,
+                          fillColor: color,
+                        } as any)
+                  }
+                />
+              );
+            })}
+          </>
         )}
       </MapContainer>
     </div>

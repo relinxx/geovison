@@ -314,4 +314,127 @@ class OrchestratorAgent:
                 return False
         
         return True
-
+    
+    def execute_step(self, job_id: str, step_id: str) -> bool:
+        """
+        Execute a single step in the workflow.
+        
+        Parameters
+        ----------
+        job_id : str
+            The job ID.
+        step_id : str
+            The step ID to execute.
+            
+        Returns
+        -------
+        bool
+            True if step executed successfully, False otherwise.
+        """
+        if not self.can_execute_step(job_id, step_id):
+            logger.warning(f"Cannot execute step {step_id} - dependencies not met")
+            return False
+        
+        plan = self.jobs[job_id]
+        step = next((s for s in plan.steps if s.step_id == step_id), None)
+        
+        if not step:
+            return False
+        
+        try:
+            self.update_step_status(job_id, step_id, JobStatus.RUNNING)
+            
+            # Execute based on agent type
+            if step.agent == "spatial":
+                result = self._execute_spatial_step(step)
+            elif step.agent == "environment":
+                result = self._execute_environment_step(step)
+            elif step.agent == "zoning":
+                result = self._execute_zoning_step(step)
+            else:
+                raise ValueError(f"Unknown agent: {step.agent}")
+            
+            self.update_step_status(
+                job_id, step_id, JobStatus.COMPLETED, result=result
+            )
+            return True
+            
+        except Exception as e:
+            logger.error(f"Step {step_id} failed: {e}", exc_info=True)
+            self.update_step_status(
+                job_id, step_id, JobStatus.FAILED, error=str(e)
+            )
+            return False
+    
+    def _execute_spatial_step(self, step: JobStep) -> Dict[str, Any]:
+        """
+        Execute a spatial agent step.
+        
+        Parameters
+        ----------
+        step : JobStep
+            The step to execute.
+            
+        Returns
+        -------
+        Dict[str, Any]
+            Step result.
+        """
+        from agent.spatial_agent.agent import SpatialAgent
+        
+        spatial_agent = SpatialAgent()
+        
+        if step.action == "generate":
+            return spatial_agent.generate(
+                parcels=step.parameters.get("parcels", []),
+                generation_type=step.parameters.get("generation_type", "parcel_subdivision"),
+                parameters=step.parameters.get("parameters", {})
+            )
+        else:
+            raise ValueError(f"Unknown spatial action: {step.action}")
+    
+    def _execute_environment_step(self, step: JobStep) -> Dict[str, Any]:
+        """
+        Execute an environment agent step.
+        
+        Parameters
+        ----------
+        step : JobStep
+            The step to execute.
+            
+        Returns
+        -------
+        Dict[str, Any]
+            Step result.
+        """
+        # Placeholder for environment agent integration
+        logger.info(f"Executing environment step: {step.step_id}")
+        return {
+            "status": "completed",
+            "step_id": step.step_id,
+            "agent": "environment",
+            "action": step.action
+        }
+    
+    def _execute_zoning_step(self, step: JobStep) -> Dict[str, Any]:
+        """
+        Execute a zoning agent step.
+        
+        Parameters
+        ----------
+        step : JobStep
+            The step to execute.
+            
+        Returns
+        -------
+        Dict[str, Any]
+            Step result.
+        """
+        # Placeholder for zoning agent integration
+        logger.info(f"Executing zoning step: {step.step_id}")
+        return {
+            "status": "completed",
+            "step_id": step.step_id,
+            "agent": "zoning",
+            "action": step.action
+        }

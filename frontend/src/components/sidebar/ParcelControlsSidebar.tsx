@@ -1,10 +1,23 @@
 import { CheckSquare, Square, Hash } from 'lucide-react';
+import type { SpatialGenerateResponse, LandUsePlanGeoJSON } from '../../types';
+import { SpatialOperationsPanel } from './SpatialOperationsPanel';
+import { LandUsePlanningPanel } from './LandUsePlanningPanel';
+import { LayoutSynthesisPanel } from './LayoutSynthesisPanel';
 
 interface ParcelControlsSidebarProps {
   showPlanOverlays: boolean;
   onTogglePlanOverlays: (checked: boolean) => void;
   totalParcels: number;
   selectedParcels: string[];
+  allParcelsData: any | null;
+  onSpatialResult: (result: SpatialGenerateResponse) => void;
+  onClearSpatialOverlay: () => void;
+  onLandUsePlanSelect?: (planGeoJSON: LandUsePlanGeoJSON, planId: string) => void;
+  onLandUseJobContextChange?: (jobId: string | null, planId: string | null) => void;
+  landUseJobId?: string | null;
+  landUsePlanId?: string | null;
+  onLayoutLoaded?: (layers: Record<string, any>) => void;
+  onLayoutLayerVisibilityChange?: (visibility: Record<string, boolean>) => void;
 }
 
 export function ParcelControlsSidebar({
@@ -12,6 +25,15 @@ export function ParcelControlsSidebar({
   onTogglePlanOverlays,
   totalParcels,
   selectedParcels,
+  allParcelsData,
+  onSpatialResult,
+  onClearSpatialOverlay,
+  onLandUsePlanSelect,
+  onLandUseJobContextChange,
+  landUseJobId = null,
+  landUsePlanId = null,
+  onLayoutLoaded,
+  onLayoutLayerVisibilityChange,
 }: ParcelControlsSidebarProps) {
   return (
     <div className="w-72 bg-[#0B1E39] border-r border-[#1a2f4d] overflow-y-auto custom-scrollbar">
@@ -63,6 +85,28 @@ export function ParcelControlsSidebar({
             <div className="text-2xl font-bold text-[#3BC7F5]">{selectedParcels.length}</div>
           </div>
         </div>
+
+        <SpatialOperationsPanel
+          allParcelsData={allParcelsData}
+          selectedParcelIds={selectedParcels}
+          onResult={onSpatialResult}
+          onClear={onClearSpatialOverlay}
+        />
+
+        <LandUsePlanningPanel
+          allParcelsData={allParcelsData}
+          disabled={!allParcelsData}
+          onPlanSelect={onLandUsePlanSelect}
+          onJobContextChange={onLandUseJobContextChange}
+        />
+
+        <LayoutSynthesisPanel
+          jobId={landUseJobId}
+          planId={landUsePlanId}
+          disabled={!landUseJobId || !landUsePlanId}
+          onLayoutLoaded={onLayoutLoaded}
+          onLayerVisibilityChange={onLayoutLayerVisibilityChange}
+        />
 
         {/* Selected Parcel IDs */}
         {selectedParcels.length > 0 && (

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ParcelMap } from '../components/map/ParcelMap';
 import { SuitabilityLegend } from '../components/SuitabilityLegend';
 import { ParcelInfoSidebar } from '../components/sidebar/ParcelInfoSidebar';
 import { ParcelControlsSidebar } from '../components/sidebar/ParcelControlsSidebar';
+import type { SpatialGenerateResponse, LandUsePlanGeoJSON } from '../types';
 import { Metrics, LandUseZone, Parcel, ParcelSuitabilityScores, LandUseAssignment } from '../types';
 import { toast } from 'sonner';
 
@@ -58,6 +59,20 @@ export function HomePage({
   const [selectedParcelProps, setSelectedParcelProps] = useState<any | null>(null);
   const [totalParcels, setTotalParcels] = useState<number>(0);
   const [showPlanOverlays, setShowPlanOverlays] = useState(false);
+  const [allParcelsData, setAllParcelsData] = useState<any | null>(null);
+  const [spatialOverlayData, setSpatialOverlayData] = useState<SpatialGenerateResponse | null>(null);
+  const [landUsePlanOverlay, setLandUsePlanOverlay] = useState<LandUsePlanGeoJSON | null>(null);
+  const [landUseJobId, setLandUseJobId] = useState<string | null>(null);
+  const [landUseSelectedPlanId, setLandUseSelectedPlanId] = useState<string | null>(null);
+  const [layoutOverlayLayers, setLayoutOverlayLayers] = useState<Record<string, any> | null>(null);
+  const [layoutLayerVisibility, setLayoutLayerVisibility] = useState<Record<string, boolean> | null>(null);
+
+  useEffect(() => {
+    fetch('/parcels_env_risk_clipped.geojson')
+      .then((res) => res.json())
+      .then((json) => setAllParcelsData(json))
+      .catch(() => setAllParcelsData(null));
+  }, []);
 
   // Generate optimized land use plan
   const handleGenerateLandUsePlan = async () => {
@@ -78,6 +93,40 @@ export function HomePage({
             onTogglePlanOverlays={setShowPlanOverlays}
             totalParcels={totalParcels}
             selectedParcels={selectedParcels}
+            allParcelsData={allParcelsData}
+            onSpatialResult={(result: SpatialGenerateResponse) => {
+              setSpatialOverlayData(result);
+              toast.success('Spatial operation completed', {
+                description: `Generated ${result?.features?.length || 0} features`,
+                duration: 3000,
+              });
+            }}
+            onClearSpatialOverlay={() => setSpatialOverlayData(null)}
+            onLandUsePlanSelect={(planGeoJSON) => {
+              setLandUsePlanOverlay(planGeoJSON);
+              toast.success('Land use plan loaded', {
+                description: `Plan with ${planGeoJSON.features.length} parcels displayed`,
+                duration: 3000,
+              });
+            }}
+            onLandUseJobContextChange={(jobId, planId) => {
+              setLandUseJobId(jobId);
+              setLandUseSelectedPlanId(planId);
+              setLayoutOverlayLayers(null);
+              setLayoutLayerVisibility(null);
+            }}
+            landUseJobId={landUseJobId}
+            landUsePlanId={landUseSelectedPlanId}
+            onLayoutLoaded={(layers) => {
+              setLayoutOverlayLayers(layers);
+              toast.success('Layout loaded', {
+                description: `Layers: ${Object.keys(layers || {}).length}`,
+                duration: 3000,
+              });
+            }}
+            onLayoutLayerVisibilityChange={(visibility) => {
+              setLayoutLayerVisibility(visibility);
+            }}
           />
 
           {/* Main Content Area - Map */}
@@ -109,6 +158,10 @@ export function HomePage({
                     }
                   }}
                   showPlanOverlays={showPlanOverlays}
+                  showSpatialOverlay={!!spatialOverlayData || !!landUsePlanOverlay}
+                  spatialOverlayData={spatialOverlayData || (landUsePlanOverlay as any)}
+                  layoutOverlayLayers={layoutOverlayLayers}
+                  layoutLayerVisibility={layoutLayerVisibility}
                   onTotalParcelsCount={(count) => {
                     setTotalParcels(count);
                   }}

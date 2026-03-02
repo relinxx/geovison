@@ -6,7 +6,7 @@ try:
     import chromadb
 except Exception as e:
     print("ERROR: chromadb is not installed in this environment.")
-    print("Hint: run from backend project root: 'poetry run python agent/zoning_agent/inspect_chroma.py'")
+    print("Hint: activate venv and run from backend project root: 'python agent/zoning_agent/inspect_chroma.py'")
     sys.exit(1)
 
 

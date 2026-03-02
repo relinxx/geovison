@@ -23,9 +23,11 @@ from pydantic import BaseModel, Field
 from agent.environment_agent.agent import SuitabilityAgent
 from agent.orchestrator_agent.orchestrator import OrchestratorAgent, JobStatus
 from agent.spatial_agent.agent import SpatialAgent
+from routers.spatial import router as spatial_planning_router
+from routers.layout import router as spatial_layout_router
 from utils.features import FEATURE_SCHEMA, attach_features
 from utils.geojson_output import build_output_geojson
-from agent.zoning_agent.rag_service import RagService, ChatSessionStore
+from agent.zoning_agent.rag_service import RagService, ChatSessionStore, OpenAIAuthError
 import os
 import logging
 try:
@@ -62,13 +64,17 @@ def _load_env_files() -> None:
     """Load environment variables from common locations, if python-dotenv is available."""
     if load_dotenv is None:
         return
+    # Only override env vars from files if a key is missing.
+    # This prevents surprising behavior when the user already set OPENAI_API_KEY
+    # in their shell, while still making local `.env` work out of the box.
+    override_missing = not bool(os.environ.get("OPENAI_API_KEY"))
     backend_dir = Path(__file__).resolve().parent
     # backend/.env
-    load_dotenv(dotenv_path=backend_dir / ".env")
+    load_dotenv(dotenv_path=backend_dir / ".env", override=override_missing)
     # backend/agent/zoning_agent/.env
-    load_dotenv(dotenv_path=backend_dir / "agent" / "zoning_agent" / ".env")
+    load_dotenv(dotenv_path=backend_dir / "agent" / "zoning_agent" / ".env", override=override_missing)
     # fallback to current working directory
-    load_dotenv()
+    load_dotenv(override=override_missing)
 
 
 def get_agent() -> SuitabilityAgent:
@@ -101,6 +107,15 @@ def get_rag() -> RagService:
         _load_env_files()
         backend_dir = Path(__file__).resolve().parent
 
+        def _clean_api_key(val: str) -> str:
+            # Be tolerant of dotenv variants that may keep quotes.
+            cleaned = val.strip()
+            if (cleaned.startswith('"') and cleaned.endswith('"')) or (
+                cleaned.startswith("'") and cleaned.endswith("'")
+            ):
+                cleaned = cleaned[1:-1].strip()
+            return cleaned
+
         # Fallback: if OPENAI_API_KEY is still missing, read it directly from .env
         if not os.environ.get("OPENAI_API_KEY"):
             env_candidates = [
@@ -125,11 +140,25 @@ def get_rag() -> RagService:
                     pass
 
         # If still missing, fail fast with clear message
-        if not os.environ.get("OPENAI_API_KEY"):
+        openai_key = os.environ.get("OPENAI_API_KEY")
+        if openai_key:
+            openai_key = _clean_api_key(openai_key)
+            os.environ["OPENAI_API_KEY"] = openai_key
+        if not openai_key:
             raise HTTPException(status_code=500, detail="RAG service not initialized: missing OPENAI_API_KEY")
+        # Basic validation: avoid confusing downstream errors.
+        if not openai_key.strip().startswith("sk-") or len(openai_key.strip()) < 30:
+            raise HTTPException(status_code=500, detail="RAG service not initialized: OPENAI_API_KEY looks invalid")
 
         persist = backend_dir / "agent" / "zoning_agent" / "src" / "chroma_db"
         _rag = RagService(persist_dir=persist)
+
+        # Validate OpenAI auth once up-front so later requests fail cleanly.
+        # This keeps runtime errors production-friendly and avoids opaque SDK/Chroma errors.
+        try:
+            _ = _rag._embed("healthcheck")
+        except OpenAIAuthError as e:
+            raise HTTPException(status_code=502, detail=str(e))
         # Optionally ingest PDFs if collection is empty
         data_dir = backend_dir / "agent" / "zoning_agent" / "src" / "data"
         try:
@@ -438,7 +467,11 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
 
         # Construct retrieval query using question + parcel hints
         constructed = rag.construct_query(req.question, parcel_ctx)
-        retrieved = rag.retrieve(constructed, top_k=6, mmr=True)
+        try:
+            retrieved = rag.retrieve(constructed, top_k=6, mmr=True)
+        except OpenAIAuthError as e:
+            # Treat upstream auth as a dependency failure (frontend can prompt user to set a valid key).
+            raise HTTPException(status_code=502, detail=str(e))
 
         # Generate answer with parcel context + retrieved chunks
         answer = rag.answer(req.question, parcel_ctx, retrieved)
@@ -457,7 +490,12 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"RAG error: {e}")
+        # Never assume exception stringification works (some SDK errors can raise during __str__).
+        try:
+            msg = str(e)
+        except Exception:
+            msg = repr(e)
+        raise HTTPException(status_code=500, detail=f"RAG error: {type(e).__name__}: {msg}")
 
 
 @app.post("/orchestrator/plan", tags=["orchestrator"])
@@ -591,6 +629,74 @@ def orchestrator_status(job_id: str) -> Dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}")
 
 
+@app.post("/orchestrator/execute/{job_id}", tags=["orchestrator"])
+def orchestrator_execute(job_id: str) -> Dict[str, Any]:
+    """
+    Execute a job plan.
+    
+    This endpoint starts execution of a planned job. Steps are executed
+    in dependency order.
+    
+    Response:
+      {
+        "job_id": "uuid",
+        "status": "completed",  # or "failed", "running"
+        "steps": [...],
+        "error": null
+      }
+    """
+    try:
+        orchestrator = get_orchestrator()
+        plan = orchestrator.get_status(job_id)
+        
+        if plan is None:
+            raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        
+        if plan.status != JobStatus.PLANNING and plan.status != JobStatus.PENDING:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Job {job_id} is not in executable state (current: {plan.status.value})"
+            )
+        
+        # Execute steps in dependency order
+        executed_steps = 0
+        failed_steps = 0
+        
+        # Keep executing until no more steps can run
+        max_iterations = len(plan.steps) * 2  # Safety limit
+        iteration = 0
+        
+        while iteration < max_iterations:
+            iteration += 1
+            executed_this_round = 0
+            
+            for step in plan.steps:
+                # Skip already executed steps
+                if step.status in [JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.RUNNING]:
+                    continue
+                
+                if orchestrator.can_execute_step(job_id, step.step_id):
+                    success = orchestrator.execute_step(job_id, step.step_id)
+                    if success:
+                        executed_steps += 1
+                        executed_this_round += 1
+                    else:
+                        failed_steps += 1
+            
+            # If no steps were executed this round, we're done
+            if executed_this_round == 0:
+                break
+        
+        # Return updated status
+        return orchestrator_status(job_id)
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error executing job: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Execution error: {str(e)}")
+
+
 @app.post("/spatial/generate", tags=["spatial"])
 def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
     """
@@ -618,6 +724,9 @@ def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
         if not request.parcels:
             raise HTTPException(status_code=400, detail="No parcels provided")
         
+        if len(request.parcels) == 0:
+            raise HTTPException(status_code=400, detail="Empty parcels list")
+        
         spatial_agent = get_spatial_agent()
         
         result = spatial_agent.generate(
@@ -629,9 +738,18 @@ def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except HTTPException:
+        raise  # Re-raise HTTPException as-is to preserve status code
     except Exception as e:
         logging.error(f"Error in spatial generation: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Spatial generation error: {str(e)}")
+
+
+# Include the spatial planning router for land-use optimization
+app.include_router(spatial_planning_router)
+
+# Include the spatial layout router for layout synthesis (additive)
+app.include_router(spatial_layout_router)
 
 
 if __name__ == "__main__":

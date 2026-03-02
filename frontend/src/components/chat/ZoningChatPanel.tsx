@@ -150,10 +150,18 @@ export function ZoningChatPanel({ selectedApn, selectedProps, autoQueryTrigger =
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err: any) {
+      const rawMsg = (err && (err.detail || err.message)) ? String(err.detail || err.message) : String(err);
+      const isOpenAIKeyMisconfig =
+        rawMsg.includes('invalid OPENAI_API_KEY') ||
+        rawMsg.includes('OpenAI authentication failed') ||
+        rawMsg.includes('invalid_api_key');
+
       const assistantMsg: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: `Backend not available yet. (Error: ${err?.message || err})` ,
+        content: isOpenAIKeyMisconfig
+          ? 'Zoning assistant is unavailable because the backend OpenAI key is missing/invalid. Fix `backend/agent/zoning_agent/.env` (OPENAI_API_KEY) and restart the backend.'
+          : `Request failed. (Error: ${rawMsg})`,
         ts: Date.now(),
       };
       setMessages((prev) => [...prev, assistantMsg]);

@@ -4,6 +4,8 @@ import os
 import re
 import uuid
 import time
+import shutil
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -22,6 +24,10 @@ try:
     from openai import OpenAI
 except Exception:  # pragma: no cover
     OpenAI = None  # type: ignore
+
+
+class OpenAIAuthError(RuntimeError):
+    """Raised when OpenAI authentication fails (invalid or missing API key)."""
 
 
 @dataclass
@@ -63,6 +69,7 @@ class RagService:
     ) -> None:
         # Load .env file from zoning agent directory if dotenv is available
         if load_dotenv is not None:
+            override_missing = not bool(os.environ.get("OPENAI_API_KEY"))
             # Get the directory where this file (rag_service.py) is located
             current_file = Path(__file__).resolve()
             # Go up to the zoning_agent directory
@@ -74,29 +81,104 @@ class RagService:
             ]
             for env_path in env_paths:
                 if env_path.exists():
-                    load_dotenv(dotenv_path=env_path, override=False)
+                    load_dotenv(dotenv_path=env_path, override=override_missing)
                     break
             else:
                 # If no .env found, try loading from current directory (standard behavior)
-                load_dotenv()
+                load_dotenv(override=override_missing)
         
         self.persist_dir = Path(persist_dir)
         self.persist_dir.mkdir(parents=True, exist_ok=True)
 
         # Initialize Chroma persistent client and collection
-        self.client = chromadb.PersistentClient(path=str(self.persist_dir))
+        anonymized_telemetry = True
+        telemetry_env = os.environ.get("CHROMA_TELEMETRY")
+        if telemetry_env is not None and telemetry_env.strip().lower() in {"false", "0", "no", "off"}:
+            anonymized_telemetry = False
+            # Chroma's telemetry toggles have changed names across versions.
+            # Set the common env vars as a best-effort suppression of PostHog.
+            os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+            os.environ.setdefault("CHROMA_ANONYMIZED_TELEMETRY", "False")
+            # Also silence noisy telemetry logger (production-friendly).
+            logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
+
+        def _new_client(db_path: Path) -> chromadb.PersistentClient:
+            return chromadb.PersistentClient(
+                path=str(db_path),
+                settings=Settings(anonymized_telemetry=anonymized_telemetry),
+            )
+
+        self.client = _new_client(self.persist_dir)
         
-        # ChromaDB's OpenAIEmbeddingFunction expects CHROMA_OPENAI_API_KEY env var
-        # Load from OPENAI_API_KEY if CHROMA_OPENAI_API_KEY is not set
-        openai_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("CHROMA_OPENAI_API_KEY")
-        if openai_key and "CHROMA_OPENAI_API_KEY" not in os.environ:
+        # Ensure both OpenAI SDK and Chroma embedding function can find a key.
+        def _clean_api_key(val: str) -> str:
+            cleaned = val.strip()
+            if (cleaned.startswith('"') and cleaned.endswith('"')) or (
+                cleaned.startswith("'") and cleaned.endswith("'")
+            ):
+                cleaned = cleaned[1:-1].strip()
+            return cleaned
+
+        openai_key = os.environ.get("OPENAI_API_KEY")
+        chroma_key = os.environ.get("CHROMA_OPENAI_API_KEY")
+        if openai_key:
+            os.environ["OPENAI_API_KEY"] = _clean_api_key(openai_key)
+        if chroma_key:
+            os.environ["CHROMA_OPENAI_API_KEY"] = _clean_api_key(chroma_key)
+        openai_key = os.environ.get("OPENAI_API_KEY")
+        chroma_key = os.environ.get("CHROMA_OPENAI_API_KEY")
+        if openai_key and not chroma_key:
             os.environ["CHROMA_OPENAI_API_KEY"] = openai_key
+        elif chroma_key and not openai_key:
+            os.environ["OPENAI_API_KEY"] = chroma_key
+
+        # Chroma's OpenAIEmbeddingFunction uses `openai.api_key` internally
+        # (legacy OpenAI SDK behavior). To work reliably with OpenAI SDK v1+, we
+        # pass the API key explicitly.
+        embedding_api_key = os.environ.get("OPENAI_API_KEY")
         
         self.embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
+            api_key=embedding_api_key,
             model_name=embedding_model,
         )
         try:
             self.collection = self.client.get_collection(
+                name=collection_name,
+                embedding_function=self.embedding_fn,
+            )
+        except KeyError as e:
+            # Chroma persistence schema mismatch/corruption (commonly shows up as KeyError: '_type').
+            # Auto-heal by backing up the existing DB directory and creating a fresh one.
+            if str(e).strip("'") != "_type":
+                raise
+
+            backup_dir = self.persist_dir.with_name(
+                f"{self.persist_dir.name}_backup_{int(time.time())}"
+            )
+
+            def _reset_db_dir() -> Path:
+                # 1) Try to move the old directory out of the way.
+                if self.persist_dir.exists():
+                    try:
+                        shutil.move(str(self.persist_dir), str(backup_dir))
+                        return self.persist_dir
+                    except Exception:
+                        # 2) If move fails, try to delete it.
+                        try:
+                            shutil.rmtree(self.persist_dir)
+                            return self.persist_dir
+                        except Exception:
+                            # 3) If delete fails, use a brand-new directory.
+                            return self.persist_dir.with_name(
+                                f"{self.persist_dir.name}_fresh_{int(time.time())}"
+                            )
+                return self.persist_dir
+
+            new_dir = _reset_db_dir()
+            new_dir.mkdir(parents=True, exist_ok=True)
+            self.persist_dir = new_dir
+            self.client = _new_client(self.persist_dir)
+            self.collection = self.client.create_collection(
                 name=collection_name,
                 embedding_function=self.embedding_fn,
             )
@@ -109,7 +191,31 @@ class RagService:
             
 
         self.openai_model = openai_model
-        self._client_openai = OpenAI() if OpenAI else None
+        self.embedding_model = embedding_model
+        self._client_openai = OpenAI(api_key=os.environ.get("OPENAI_API_KEY")) if OpenAI else None
+
+    def _embed(self, text: str) -> List[float]:
+        """Embed a single string using the official OpenAI client.
+
+        This avoids Chroma's internal OpenAI integration (which can produce hard-to-handle
+        exception shapes across dependency versions).
+        """
+        if not self._client_openai:
+            raise OpenAIAuthError("OpenAI client not available")
+        try:
+            resp = self._client_openai.embeddings.create(model=self.embedding_model, input=text)
+            return list(resp.data[0].embedding)
+        except Exception as e:
+            # Normalize common auth failures.
+            status = getattr(e, "status_code", None)
+            msg = ""
+            try:
+                msg = str(e)
+            except Exception:
+                msg = repr(e)
+            if status == 401 or "401" in msg or "invalid_api_key" in msg or "Incorrect API key" in msg:
+                raise OpenAIAuthError("OpenAI authentication failed (invalid OPENAI_API_KEY)") from e
+            raise
 
     # -----------------------
     # Jurisdiction & Zone Detection
@@ -340,9 +446,12 @@ class RagService:
         
         # First pass: overfetch with jurisdiction filter (smaller for speed)
         over_k = max(top_k * 2, 8)
-        
+
+        # Embed query ourselves (production: consistent exceptions & auth handling)
+        q_emb = self._embed(query)
+
         q = self.collection.query(
-            query_texts=[query],
+            query_embeddings=[q_emb],
             n_results=over_k,
             where=where_filter if where_filter else None,
         )
@@ -407,8 +516,7 @@ class RagService:
             except Exception:
                 pass
 
-        # Get query embedding
-        q_emb = self.embedding_fn([query])[0]
+        # Get query embedding (already computed)
         # Lightweight MMR; lower lambda for more diversity, fewer items
         order = self._mmr(q_emb, emb_list, top_k=top_k, lambda_mult=0.4)
         
