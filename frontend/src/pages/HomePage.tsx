@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ParcelMap } from '../components/map/ParcelMap';
 import { SuitabilityLegend } from '../components/SuitabilityLegend';
+import { ParcelInfoSidebar } from '../components/sidebar/ParcelInfoSidebar';
+import { ParcelControlsSidebar } from '../components/sidebar/ParcelControlsSidebar';
 import { Metrics, LandUseZone, Parcel, ParcelSuitabilityScores, LandUseAssignment } from '../types';
 import { toast } from 'sonner';
 
@@ -54,6 +56,8 @@ export function HomePage({
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [selectedParcelApn, setSelectedParcelApn] = useState<string | null>(null);
   const [selectedParcelProps, setSelectedParcelProps] = useState<any | null>(null);
+  const [totalParcels, setTotalParcels] = useState<number>(0);
+  const [showPlanOverlays, setShowPlanOverlays] = useState(false);
 
   // Generate optimized land use plan
   const handleGenerateLandUsePlan = async () => {
@@ -67,73 +71,54 @@ export function HomePage({
       selectedRegion={selectedRegion}
     >
       <div className="flex-1 flex flex-col h-full">
-        <div className="bg-[#0F1F3D] rounded-2xl border border-[#1a2f4d] p-4 shadow-[0_0_30px_rgba(0,0,0,0.3)] h-full flex flex-col" style={{ position: 'relative', zIndex: 1 }}>
-          {/* Land use planning controls are temporarily hidden while focusing on env-risk visualization. */}
+        <div className="flex-1 flex gap-4 h-full">
+          {/* Controls Sidebar (Left) */}
+          <ParcelControlsSidebar
+            showPlanOverlays={showPlanOverlays}
+            onTogglePlanOverlays={setShowPlanOverlays}
+            totalParcels={totalParcels}
+            selectedParcels={selectedParcels}
+          />
 
-          <h3 className="text-lg text-[#D8E2F0] mb-1">Parcel Selection</h3>
-          <p className="text-sm text-[#D8E2F0]/70 mb-4">
-            Click parcels below to select or deselect. Selected parcels will be highlighted and tracked.
-          </p>
+          {/* Main Content Area - Map */}
+          <div className="flex-1 bg-[#0F1F3D] rounded-2xl border border-[#1a2f4d] p-4 shadow-[0_0_30px_rgba(0,0,0,0.3)] flex flex-col" style={{ position: 'relative', zIndex: 1 }}>
+            <h3 className="text-lg text-[#D8E2F0] mb-1">Parcel Selection</h3>
+            <p className="text-sm text-[#D8E2F0]/70 mb-4">
+              Click parcels below to select or deselect. Selected parcels will be highlighted and tracked.
+            </p>
 
-          <div className="relative flex-1 min-h-0">
-            <div className="w-full h-full border border-[#1a2f4d] rounded-xl overflow-hidden bg-[#0B1E39]">
-              <ParcelMap
-                geoJsonUrl="/parcels_env_risk_clipped.geojson"
-                scoresById={suitabilityScores}
-                colorMode={colorMode as any}
-                onParcelSelect={(apn, props) => {
-                  setSelectedParcelApn(apn);
-                  setSelectedParcelProps(props);
-                }}
-              />
+            <div className="relative flex-1 min-h-0">
+              <div className="w-full h-full border border-[#1a2f4d] rounded-xl overflow-hidden bg-[#0B1E39]">
+                <ParcelMap
+                  geoJsonUrl="/parcels_env_risk_clipped.geojson"
+                  scoresById={suitabilityScores}
+                  colorMode={colorMode as any}
+                  onParcelSelect={(apn, props) => {
+                    setSelectedParcelApn(apn);
+                    setSelectedParcelProps(props);
+                    
+                    // Show toast notification
+                    toast.success(`Parcel ${apn} selected`, {
+                      description: 'Parcel details are now available in the sidebar',
+                      duration: 3000,
+                    });
+                    
+                    // Update selected parcels list
+                    if (!selectedParcels.includes(apn)) {
+                      onParcelSelection([...selectedParcels, apn]);
+                    }
+                  }}
+                  showPlanOverlays={showPlanOverlays}
+                  onTotalParcelsCount={(count) => {
+                    setTotalParcels(count);
+                  }}
+                />
+              </div>
             </div>
           </div>
 
-          {/* Color-mode controls are temporarily hidden while using precomputed env-agent risk directly. */}
-
-          <div className="mt-4">
-            <div className="flex flex-wrap gap-4 text-sm text-[#D8E2F0]/80">
-              <span>
-                Total Parcels:{' '}
-                <span className="text-[#4FFFA7] font-semibold">{parcels.length || '--'}</span>
-              </span>
-              <span>
-                Selected:{' '}
-                <span className="text-[#3BC7F5] font-semibold">{selectedParcels.length}</span>
-              </span>
-            </div>
-
-            {selectedParcels.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {selectedParcels.map((id) => (
-                  <span
-                    key={id}
-                    className="px-3 py-1 text-xs rounded-lg border border-[#4FFFA7]/30 bg-[#4FFFA7]/10 text-[#4FFFA7]"
-                  >
-                    {id}
-                  </span>
-                ))}
-              </div>
-            )}
-
-            {selectedParcelApn && selectedParcelProps && (
-              <div className="mt-4 p-3 rounded-xl bg-[#0B1E39] border border-[#1a2f4d] text-xs text-[#D8E2F0]/80">
-                <div className="font-semibold text-[#4FFFA7] mb-1">Selected Parcel</div>
-                <div>APN: <span className="text-[#3BC7F5] font-mono">{selectedParcelApn}</span></div>
-                <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1">
-                  <span>Rule risk: {selectedParcelProps.rule_risk_score ?? '—'}</span>
-                  <span>XGB risk: {selectedParcelProps.xgb_risk_score ?? '—'}</span>
-                  <span>Flood: {selectedParcelProps.has_flood ? 'Yes' : 'No'}</span>
-                  <span>Fault: {selectedParcelProps.has_fault ? 'Yes' : 'No'}</span>
-                  <span>Liquefaction: {selectedParcelProps.has_liquefaction ? 'Yes' : 'No'}</span>
-                  <span>Steep slope: {selectedParcelProps.is_steep ? 'Yes' : 'No'}</span>
-                  <span>Fire zone: {selectedParcelProps.is_fire_zone ? 'Yes' : 'No'}</span>
-                  <span>ESA: {selectedParcelProps.in_esa ? 'Yes' : 'No'}</span>
-                  <span>MSCP: {selectedParcelProps.in_mscp ? 'Yes' : 'No'}</span>
-                </div>
-              </div>
-            )}
-          </div>
+          {/* Parcel Info Sidebar (Right) */}
+          <ParcelInfoSidebar apn={selectedParcelApn} properties={selectedParcelProps} />
         </div>
       </div>
     </DashboardLayout>

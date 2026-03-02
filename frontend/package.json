@@ -43,8 +43,10 @@
             "react-dom": "^18.3.1",
             "react-hook-form": "^7.55.0",
             "react-leaflet": "^4.2.1",
+            "react-markdown": "^10.1.0",
             "react-resizable-panels": "^2.1.7",
             "recharts": "^2.15.2",
+            "remark-gfm": "^4.0.1",
             "sonner": "^2.0.3",
             "tailwind-merge": "*",
             "tailwindcss": "*",
@@ -59,7 +61,7 @@
             "vite": "6.3.5"
       },
       "scripts": {
-            "dev": "vite",
-            "build": "vite build"
+            "dev": "npx vite",
+            "build": "npx vite build"
       }
 }

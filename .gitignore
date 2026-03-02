@@ -60,12 +60,28 @@ __pycache__/
 venv/
 myvenv/
 
-# Large GIS data for environment agent (kept local only)
+# Data and public folders (general)
+/data/
+/public/
+**/data/
+**/public/
+
+# Large GIS data (keep local; do not version)
+# Environment agent raw/outputs
 backend/agent/environment_agent/data/
 frontend/public/parcels_env_risk_clipped.geojson
-C:\Users\relinxx\Documents\geovision\geovison\backend\agent\zoning_agent\data
-geovison\backend\agent\zoning_agent\src\data
-geovison\frontend\public
+
+# Zoning agent generated outputs
+backend/agent/zoning_agent/data/outputs/*.geojson
+
+# Zoning agent source GIS inputs (heavy)
+backend/agent/zoning_agent/src/data/*.geojson
+
+# Unified frontend dataset (generated)
+frontend/public/parcels_unified.geojson
+
+# RAG persistent vector store
+backend/agent/zoning_agent/src/chroma_db/
 # OS/editor junk
 .DS_Store
 Thumbs.db

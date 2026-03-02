@@ -1,7 +1,32 @@
+"""
+Environmental Risk Training Pipeline
+
+This module implements the training pipeline for environmental risk prediction:
+
+1. Feature Engineering: Loads spatial hazard layers and joins with parcels
+2. Rule-Based Label Generation: Computes rule_risk_score using weighted hazard flags
+3. ML Model Training: Trains XGBoost to predict rule_risk_score (supervised learning)
+4. Output: Exports GeoJSON with both rule-based and ML-predicted risk scores
+
+Important Note on Rule-Based Logic:
+    The compute_rule_risk() function generates training labels by applying weighted
+    hazard flags. This is NOT used for production predictions - it serves as:
+    
+    1. Training labels for XGBoost (supervised learning target)
+    2. Baseline/comparison metric for model evaluation
+    3. Fallback when XGBoost scores are unavailable (rare edge case)
+    
+    The production system (SuitabilityAgent) uses xgb_risk_score as primary,
+    which learns more nuanced patterns than simple weighted sums.
+    
+    The rule-based weights are based on expert knowledge and can be adjusted
+    to generate different training distributions, but predictions use ML model.
+"""
 import argparse
 import json
 import logging
 from pathlib import Path
+from typing import Tuple
 
 import geopandas as gpd
 import numpy as np
@@ -12,15 +37,30 @@ import xgboost as xgb
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 
-# ---------- RISK WEIGHTS (must sum ≈ 1.0) ----------
+# ---------- RISK WEIGHTS (for training label generation) ----------
+# These weights are used to compute rule_risk_score, which serves as:
+# 1. Training labels for XGBoost (supervised learning target)
+# 2. Baseline metric for model comparison
+# 3. NOT used for production predictions (xgb_risk_score is primary)
+#
+# Weights represent relative importance of hazards based on planning expertise:
+# - Flood (0.25): Highest weight - flood risk severely impacts development
+# - Fault (0.20): High weight - seismic risk requires special consideration
+# - Liquefaction (0.15): Moderate - ground failure risk
+# - Steep slopes (0.15): Moderate - slope stability and access issues
+# - Fire zone (0.15): Moderate - wildfire risk
+# - ESA (0.05): Lower - environmental sensitivity (regulatory constraint)
+# - MSCP (0.05): Lower - habitat conservation (regulatory constraint)
+#
+# Total should sum to ~1.0 for proper scaling (0-100 score range)
 RISK_WEIGHTS = {
-    "has_flood":        0.25,
-    "has_fault":        0.20,
-    "has_liquefaction": 0.15,
-    "is_steep":         0.15,
-    "is_fire_zone":     0.15,
-    "in_esa":           0.05,
-    "in_mscp":          0.05,
+    "has_flood":        0.25,  # 25% - Highest priority hazard
+    "has_fault":        0.20,  # 20% - Seismic risk
+    "has_liquefaction": 0.15,  # 15% - Ground failure
+    "is_steep":         0.15,  # 15% - Slope stability
+    "is_fire_zone":     0.15,  # 15% - Wildfire risk
+    "in_esa":           0.05,  # 5% - Environmental sensitivity area
+    "in_mscp":          0.05,  # 5% - Habitat conservation area
 }
 
 
@@ -135,17 +175,81 @@ def build_feature_frame(parcels_path: Path,
 # ---------- RISK + MODEL ----------
 
 def compute_rule_risk(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    logging.info("Computing rule-based risk score...")
+    """
+    Compute rule-based risk score from hazard flags.
+    
+    This function generates training labels by applying weighted hazard flags.
+    The resulting rule_risk_score is used as the target variable for XGBoost training.
+    
+    IMPORTANT: This is NOT used for production predictions. The rule-based score serves as:
+        - Training labels (supervised learning target)
+        - Baseline/comparison metric
+        - Rare fallback when XGBoost scores are unavailable
+        
+    Production predictions use xgb_risk_score, which learns more complex patterns
+    than this simple weighted sum.
+    
+    Parameters
+    ----------
+    gdf : gpd.GeoDataFrame
+        GeoDataFrame with hazard flag columns (has_flood, has_fault, etc.)
+        
+    Returns
+    -------
+    gpd.GeoDataFrame
+        Input GeoDataFrame with added 'rule_risk_score' column (0-100 scale)
+        
+    Algorithm:
+        - Sum weighted hazard flags: Σ(hazard_flag * weight)
+        - Scale to 0-100 range by multiplying by 100
+        - Clip to ensure valid range
+    """
+    logging.info("Computing rule-based risk score (for training labels)...")
+    
+    # Initialize score calculation
     score = 0
+    
+    # Sum weighted hazard flags
     for col, w in RISK_WEIGHTS.items():
+        # Ensure column exists (default to 0 if missing)
         if col not in gdf.columns:
             gdf[col] = 0
+        # Add weighted contribution
         score += gdf[col] * w
+    
+    # Scale to 0-100 range and clip to valid bounds
     gdf["rule_risk_score"] = (score * 100).clip(0, 100)
+    
     return gdf
 
 
-def train_xgboost(gdf: gpd.GeoDataFrame, random_state: int):
+def train_xgboost(gdf: gpd.GeoDataFrame, random_state: int) -> Tuple[gpd.GeoDataFrame, dict]:
+    """
+    Train XGBoost regression model to predict environmental risk.
+    
+    Uses rule_risk_score as the target (training labels) and hazard flags + geometry
+    features as inputs. The trained model (xgb_risk_score) learns complex non-linear
+    patterns beyond simple weighted sums.
+    
+    Parameters
+    ----------
+    gdf : gpd.GeoDataFrame
+        GeoDataFrame with hazard flags and rule_risk_score column
+    random_state : int
+        Random seed for reproducibility (train/test split, model training)
+        
+    Returns
+    -------
+    Tuple[gpd.GeoDataFrame, dict]
+        - GeoDataFrame with added 'xgb_risk_score' column (predictions)
+        - Dictionary with model metrics: {'rmse': float, 'r2': float, 'test_size': int}
+        
+    Note:
+        The model is trained to predict rule_risk_score, but in production we use
+        xgb_risk_score (the model predictions) because it captures more nuanced patterns.
+    """
+    # Use rule_risk_score as target (training labels)
+    # The model learns to predict this, but predictions may differ due to learned patterns
     target = "rule_risk_score"
     feature_cols = [
         "has_flood",

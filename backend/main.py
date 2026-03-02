@@ -1,15 +1,33 @@
-import json
+"""
+GeoVision Backend API
+
+FastAPI application providing REST endpoints for:
+- Parcel suitability prediction (environmental risk analysis)
+- Zoning RAG (Retrieval-Augmented Generation) chat interface
+- Orchestrator agent for multi-step workflow planning
+- Spatial agent for geometric data generation
+
+Architecture:
+    - Environment Agent: Provides pre-computed environmental risk scores
+    - Zoning Agent: RAG-based chat for zoning regulation queries
+    - Orchestrator Agent: Coordinates multi-agent workflows
+    - Spatial Agent: Generates spatial data (subdivisions, buffers, etc.)
+"""
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from agent.environment_agent.agent import SuitabilityAgent
+from agent.orchestrator_agent.orchestrator import OrchestratorAgent, JobStatus
+from agent.spatial_agent.agent import SpatialAgent
 from utils.features import FEATURE_SCHEMA, attach_features
 from utils.geojson_output import build_output_geojson
+from agent.zoning_agent.rag_service import RagService, ChatSessionStore
+import os
+import logging
 
 
 app = FastAPI(title="GeoVision Backend", version="0.1.0")
@@ -24,6 +42,16 @@ app.add_middleware(
 )
 
 _agent: Optional[SuitabilityAgent] = None
+_rag: Optional[RagService] = None
+_chat_sessions = ChatSessionStore()
+_orchestrator: Optional[OrchestratorAgent] = None
+_spatial_agent: Optional[SpatialAgent] = None
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 
 
 def get_agent() -> SuitabilityAgent:
@@ -51,23 +79,120 @@ def get_agent() -> SuitabilityAgent:
 
 class ParcelRequest(BaseModel):
     """
-    Incoming request schema for parcel suitability prediction.
+    Request schema for parcel suitability prediction endpoint.
 
-    Accepts either:
-      1. {"parcels": [...]} - array of GeoJSON Feature dicts (from frontend's geojson.features)
-      2. {"geojson": {...}} - full GeoJSON FeatureCollection (alternative format)
+    This endpoint accepts an array of GeoJSON Feature objects representing parcels
+    and returns suitability scores (residential, commercial, industrial, green)
+    along with environmental risk assessments.
 
-    The frontend's ParcelGeoJSONExport.features array is what gets passed as "parcels".
+    Examples:
+        >>> request = ParcelRequest(parcels=[
+        ...     {
+        ...         "id": "12345",
+        ...         "type": "Feature",
+        ...         "geometry": {"type": "Polygon", "coordinates": [...]},
+        ...         "properties": {"centroid": {"x": -117.0, "y": 32.8}}
+        ...     }
+        ... ])
     """
 
-    parcels: List[Any]
+    parcels: List[Any] = Field(
+        ...,
+        description="Array of GeoJSON Feature objects. Each feature should have an 'id' "
+        "and 'properties' dict. The 'properties' may contain optional planning parameters "
+        "like 'soil_sand_pct', 'soil_clay_pct', 'aqi_mean', and 'impervious_mean'."
+    )
 
 
 class ZoningRagRequest(BaseModel):
-    """Request schema for Zoning RAG chat placeholder."""
-    question: str
-    apn: Optional[str] = None
-    context: Optional[Dict[str, Any]] = None
+    """
+    Request schema for Zoning RAG (Retrieval-Augmented Generation) chat endpoint.
+
+    This endpoint enables conversational queries about zoning regulations with context
+    from selected parcels. The RAG system retrieves relevant zoning documents and
+    generates answers using GPT models.
+
+    Usage:
+        - First message: Include 'apn' and 'context' to set parcel context
+        - Subsequent messages: Only include 'question' and 'session_id' (context persists)
+        - Changing parcel: Send new 'apn' and 'context' to update context
+    """
+
+    question: str = Field(..., description="User's zoning-related question")
+    apn: Optional[str] = Field(
+        None,
+        description="Assessor Parcel Number (APN) of selected parcel. "
+        "Include on first message or when changing selection."
+    )
+    context: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Parcel properties (zoning code, jurisdiction, etc.) as context. "
+        "Include on first message or when changing selection."
+    )
+    session_id: Optional[str] = Field(
+        None,
+        description="Session ID for maintaining conversation context. "
+        "Omit on first message (backend generates one)."
+    )
+
+
+class OrchestratorPlanRequest(BaseModel):
+    """
+    Request schema for creating orchestrator job plans.
+
+    The orchestrator creates multi-step workflows that coordinate different agents
+    to accomplish complex goals like full land-use analysis or spatial generation.
+
+    Supported goals:
+        - "suitability_analysis": Environmental risk and suitability prediction
+        - "spatial_generation": Generate spatial overlays (subdivisions, buffers, etc.)
+        - "full_analysis": Complete pipeline (environment + zoning + spatial)
+    """
+
+    goal: str = Field(
+        ...,
+        description="Workflow goal type. Options: 'suitability_analysis', "
+        "'spatial_generation', 'full_analysis'"
+    )
+    parcels: Optional[List[Any]] = Field(
+        None,
+        description="Optional array of GeoJSON Feature objects representing parcels. "
+        "If omitted, the orchestrator may use default or query-based parcel sets."
+    )
+    parameters: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Additional workflow parameters. Example: "
+        "{'include_zoning': True, 'target_area': 1000.0}"
+    )
+
+
+class SpatialGenerateRequest(BaseModel):
+    """
+    Request schema for spatial data generation endpoint.
+
+    Generates new spatial geometries based on input parcels using various algorithms:
+    - Subdivision: Divides parcels into smaller units
+    - Buffer zones: Creates buffer polygons around parcels
+    - Voronoi: Generates Voronoi diagrams from parcel centroids
+    - Grid: Creates grid overlay cells
+    """
+
+    parcels: List[Any] = Field(
+        ...,
+        description="Array of GeoJSON Feature objects representing input parcels."
+    )
+    generation_type: str = Field(
+        "parcel_subdivision",
+        description="Type of spatial generation. Options: 'parcel_subdivision', "
+        "'buffer_zones', 'voronoi', 'grid'"
+    )
+    parameters: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Generation-specific parameters. Examples: "
+        "- subdivision: {'target_area': 1000.0, 'min_area': 100.0} "
+        "- buffer: {'distance': 50.0, 'units': 'meters'} "
+        "- grid: {'cell_size': 100.0, 'cell_units': 'meters'}"
+    )
 
 
 @app.get("/health", tags=["system"])
@@ -76,150 +201,27 @@ def health_check() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/geojson/parcels_env_risk_clipped", tags=["geojson"])
-def get_parcels_env_risk_clipped() -> JSONResponse:
-    """
-    Serve the environmental risk parcels GeoJSON file.
-    
-    Tries multiple locations:
-    1. frontend/public/parcels_env_risk_clipped.geojson
-    2. backend/agent/environment_agent/data/outputs/parcels_env_risk_clipped.geojson
-    3. Returns sample data if neither exists
-    """
-    backend_dir = Path(__file__).resolve().parent
-    repo_root = backend_dir.parent
-    
-    # Try frontend public first
-    frontend_path = repo_root / "frontend" / "public" / "parcels_env_risk_clipped.geojson"
-    # Try backend agent output
-    backend_path = backend_dir / "agent" / "environment_agent" / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
-    
-    geojson_data = None
-    for path in [frontend_path, backend_path]:
-        if path.exists():
-            try:
-                with path.open("r", encoding="utf-8") as f:
-                    geojson_data = json.load(f)
-                return JSONResponse(content=geojson_data)
-            except Exception as e:
-                import logging
-                logging.warning(f"Failed to load {path}: {e}")
-                continue
-    
-    # Return sample data if file doesn't exist
-    return JSONResponse(content=_get_sample_env_risk_geojson())
-
-
-@app.get("/geojson/parcels_unified", tags=["geojson"])
-def get_parcels_unified() -> JSONResponse:
-    """
-    Serve the unified parcels GeoJSON file (environmental + zoning).
-    
-    Tries:
-    1. frontend/public/parcels_unified.geojson
-    2. Returns sample data if it doesn't exist
-    """
-    backend_dir = Path(__file__).resolve().parent
-    repo_root = backend_dir.parent
-    frontend_path = repo_root / "frontend" / "public" / "parcels_unified.geojson"
-    
-    if frontend_path.exists():
-        try:
-            with frontend_path.open("r", encoding="utf-8") as f:
-                geojson_data = json.load(f)
-            return JSONResponse(content=geojson_data)
-        except Exception as e:
-            import logging
-            logging.warning(f"Failed to load {frontend_path}: {e}")
-    
-    # Return sample data if file doesn't exist
-    return JSONResponse(content=_get_sample_unified_geojson())
-
-
-def _get_sample_env_risk_geojson() -> Dict[str, Any]:
-    """Generate sample environmental risk GeoJSON for development."""
-    return {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {
-                    "APN": f"SAMPLE-{i:04d}",
-                    "xgb_risk_score": 10 + (i * 5) % 90,
-                    "rule_risk_score": 8 + (i * 4) % 85,
-                    "has_flood": i % 3 == 0,
-                    "has_fault": i % 5 == 0,
-                    "has_liquefaction": i % 7 == 0,
-                    "is_steep": i % 4 == 0,
-                    "is_fire_zone": i % 6 == 0,
-                    "in_esa": i % 8 == 0,
-                    "in_mscp": i % 9 == 0,
-                },
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)],
-                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001)],
-                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001) + 0.002],
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001) + 0.002],
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)]
-                    ]]
-                }
-            }
-            for i in range(50)  # 50 sample parcels
-        ]
-    }
-
-
-def _get_sample_unified_geojson() -> Dict[str, Any]:
-    """Generate sample unified GeoJSON (environmental + zoning) for development."""
-    return {
-        "type": "FeatureCollection",
-        "features": [
-            {
-                "type": "Feature",
-                "properties": {
-                    "APN": f"SAMPLE-{i:04d}",
-                    "xgb_risk_score": 10 + (i * 5) % 90,
-                    "rule_risk_score": 8 + (i * 4) % 85,
-                    "has_flood": i % 3 == 0,
-                    "has_fault": i % 5 == 0,
-                    "has_liquefaction": i % 7 == 0,
-                    "is_steep": i % 4 == 0,
-                    "is_fire_zone": i % 6 == 0,
-                    "in_esa": i % 8 == 0,
-                    "in_mscp": i % 9 == 0,
-                    "ZONING_CODE": ["RS", "RM", "CN", "CG", "IG"][i % 5] if i % 3 != 0 else "UNKNOWN",
-                    "JURISDICTION": ["San Diego", "Chula Vista", "La Mesa"][i % 3],
-                    "MAX_HEIGHT": [35, 45, 60, 80, 100][i % 5],
-                    "MIN_LOT_SIZE": [5000, 7200, 10000, 15000][i % 4],
-                },
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [[
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)],
-                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001)],
-                        [-117.15 + (i * 0.001) + 0.002, 32.7 + (i * 0.001) + 0.002],
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001) + 0.002],
-                        [-117.15 + (i * 0.001), 32.7 + (i * 0.001)]
-                    ]]
-                }
-            }
-            for i in range(50)  # 50 sample parcels
-        ]
-    }
-
-
+@app.post("/predict_suitability", tags=["suitability"])
 @app.post("/predict_suitability", tags=["suitability"])
 def predict_suitability(request: ParcelRequest) -> dict:
     """
-    D1 - Backend uses agent to predict suitability scores.
+    Predict land-use suitability scores for parcels based on environmental risk.
     
-    This endpoint:
-    1. Accepts parcels (GeoJSON Feature array)
-    2. Extracts or generates features (B2)
-    3. Calls agent.predict(df) (C5)
-    4. Returns scores in GeoJSON format (B4)
+    This is the primary endpoint for parcel suitability analysis. It:
+    
+    1. Accepts parcels (GeoJSON Feature array from frontend)
+    2. Extracts or generates features (uses planning parameters if provided)
+    3. Calls SuitabilityAgent.predict() to get suitability scores
+    4. Returns scores merged back into GeoJSON format for map visualization
+    
+    The suitability scores are derived from environmental risk assessments:
+    - Environmental risk: 0-1 (normalized from 0-100 XGBoost predictions)
+    - Residential/Commercial/Industrial/Green: 0-1 suitability scores
+      computed using heuristic rules that convert risk to suitability
+    
+    Returns:
+        GeoJSON FeatureCollection with suitability scores in each feature's properties.
+        Scores include: residential, commercial, industrial, green, environmental_risk
 
     Request:
       POST /predict_suitability
@@ -318,75 +320,256 @@ def predict_suitability(request: ParcelRequest) -> dict:
         )
 
 
+def get_orchestrator() -> OrchestratorAgent:
+    """Get or create the OrchestratorAgent instance."""
+    global _orchestrator
+    if _orchestrator is None:
+        _orchestrator = OrchestratorAgent()
+    return _orchestrator
+
+
+def get_spatial_agent() -> SpatialAgent:
+    """Get or create the SpatialAgent instance."""
+    global _spatial_agent
+    if _spatial_agent is None:
+        _spatial_agent = SpatialAgent()
+    return _spatial_agent
+
+
+@app.on_event("startup")
+def _init_rag() -> None:
+    global _rag
+    # Where to persist Chroma
+    backend_dir = Path(__file__).resolve().parent
+    persist = backend_dir / "agent" / "zoning_agent" / "src" / "chroma_db"
+    _rag = RagService(persist_dir=persist)
+    # Ingest PDFs from src/data if collection is empty
+    data_dir = backend_dir / "agent" / "zoning_agent" / "src" / "data"
+    try:
+        # Only ingest if empty to avoid duplicate work
+        if _rag.collection.count() == 0:
+            _rag.ingest_dir(data_dir)
+    except Exception:
+        pass
+
+
 @app.post("/rag/zoning/ask", tags=["rag", "zoning"])
 def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     """
-    Zoning RAG endpoint.
+    Zoning RAG endpoint with persistent Chroma and session-scoped parcel context.
 
-    Accepts a question, optional APN, and optional parcel context (properties).
-    Returns a response with zoning information using RAG (Retrieval-Augmented Generation).
-
-    The system uses ChromaDB to retrieve relevant zoning documents and OpenAI to generate answers.
-    Falls back to basic response if RAG is not configured.
+    Behavior:
+    - First message after selecting a parcel: send `apn` and `context` once.
+    - Subsequent messages: omit `apn/context`; backend remembers via `session_id`.
+    - If `apn` is provided later and changes, we update the session parcel context.
     """
-    import logging
-    logging.basicConfig(level=logging.INFO)
-    
     try:
-        logging.info(f"Received RAG request: question='{req.question}', apn={req.apn}")
-        
-        # Try to use RAG service
-        try:
-            from agent.zoning_agent.rag_service import get_rag_service
-            rag_service = get_rag_service()
-            
-            # Build parcel context from request
-            parcel_context = req.context or {}
-            if req.apn:
-                parcel_context["APN"] = req.apn
-            
-            # Generate response using RAG
-            answer = rag_service.generate_response(req.question, parcel_context)
-            
-            response = {"answer": answer}
-            logging.info(f"Returning RAG response: {len(answer)} characters")
-            return response
-            
-        except ImportError:
-            # RAG dependencies not available, use fallback
-            logging.warning("RAG service not available, using fallback response")
-        ctx = req.context or {}
-        zoning = ctx.get("ZONING_CODE") or ctx.get("ZONE_NAME") or "N/A"
-        juris = ctx.get("JURISDICTION") or ctx.get("Name") or "N/A"
-        gp = ctx.get("GP_LAND_USE") or ctx.get("GP_LU_DESC") or "N/A"
-        max_far = ctx.get("MAX_FAR") or ctx.get("MAXFLR") or "N/A"
-        max_h = ctx.get("MAX_HEIGHT") or ctx.get("HEIGHT") or "N/A"
-        lot = ctx.get("MIN_LOT_SIZE") or ctx.get("LOT") or "N/A"
+        if _rag is None:
+            raise HTTPException(status_code=500, detail="RAG service not initialized")
 
-        answer_lines = [
-            f"Question: {req.question}",
+        # Manage chat session
+        sid = _chat_sessions.ensure(req.session_id)
+        if req.apn and req.context is not None:
+            # Update parcel selection for this session (first prompt after select/change)
+            _chat_sessions.set_parcel(sid, req.apn, req.context)
+        apn, parcel_ctx = _chat_sessions.get_parcel(sid)
+
+        # Construct retrieval query using question + parcel hints
+        constructed = _rag.construct_query(req.question, parcel_ctx)
+        retrieved = _rag.retrieve(constructed, top_k=6, mmr=True)
+
+        # Generate answer with parcel context + retrieved chunks
+        answer = _rag.answer(req.question, parcel_ctx, retrieved)
+
+        # Minimal citations
+        citations = [
+            {
+                "source": r.metadata.get("source"),
+                "start_page": r.metadata.get("start_page"),
+                "end_page": r.metadata.get("end_page"),
+            }
+            for r in retrieved[:6]
         ]
-        if req.apn:
-            answer_lines.append(f"Parcel APN: {req.apn}")
-        answer_lines.extend([
-            f"Jurisdiction: {juris}",
-            f"Zoning: {zoning}",
-            f"General Plan (if available): {gp}",
-            f"Max FAR: {max_far}",
-            f"Max Height: {max_h}",
-            f"Min Lot Size: {lot}",
-        ])
-        answer_lines.append(
-                "\nNote: This is a fallback response. To enable full RAG functionality, install RAG dependencies and configure OpenAI API key."
-        )
 
-            response = {"answer": "\n".join(answer_lines)}
-            logging.info(f"Returning fallback response: {len(response['answer'])} characters")
-            return response
-            
+        return {"answer": answer, "session_id": sid, "apn": apn, "citations": citations}
+    except HTTPException:
+        raise
     except Exception as e:
-        logging.error(f"RAG error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"RAG error: {e}")
+
+
+@app.post("/orchestrator/plan", tags=["orchestrator"])
+def orchestrator_plan(request: OrchestratorPlanRequest) -> Dict[str, Any]:
+    """
+    Create a job plan for orchestrating multi-agent workflows.
+    
+    Request:
+      POST /orchestrator/plan
+      {
+        "goal": "suitability_analysis",  # or "spatial_generation", "full_analysis"
+        "parcels": [...],  # Optional: GeoJSON features
+        "parameters": {
+          "include_zoning": true,
+          ...
+        }
+      }
+    
+    Response:
+      {
+        "job_id": "uuid",
+        "status": "planning",
+        "steps": [
+          {
+            "step_id": "env_suitability",
+            "agent": "environment",
+            "action": "predict",
+            "status": "pending",
+            ...
+          }
+        ],
+        "created_at": "2024-01-01T00:00:00"
+      }
+    """
+    try:
+        orchestrator = get_orchestrator()
+        
+        plan_request = {
+            "goal": request.goal,
+            "parcels": request.parcels or [],
+            "parameters": request.parameters or {}
+        }
+        
+        plan = orchestrator.plan(plan_request)
+        
+        # Convert plan to response dict
+        return {
+            "job_id": plan.job_id,
+            "status": plan.status.value,
+            "steps": [
+                {
+                    "step_id": step.step_id,
+                    "agent": step.agent,
+                    "action": step.action,
+                    "parameters": step.parameters,
+                    "dependencies": step.dependencies,
+                    "status": step.status.value
+                }
+                for step in plan.steps
+            ],
+            "created_at": plan.created_at.isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Error creating orchestrator plan: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error creating plan: {str(e)}")
+
+
+@app.get("/orchestrator/status/{job_id}", tags=["orchestrator"])
+def orchestrator_status(job_id: str) -> Dict[str, Any]:
+    """
+    Get the status of a job plan.
+    
+    Response:
+      {
+        "job_id": "uuid",
+        "status": "running",  # pending, planning, running, completed, failed, cancelled
+        "steps": [
+          {
+            "step_id": "env_suitability",
+            "agent": "environment",
+            "action": "predict",
+            "status": "completed",
+            "started_at": "2024-01-01T00:00:00",
+            "completed_at": "2024-01-01T00:01:00",
+            "result": {...},
+            ...
+          }
+        ],
+        "created_at": "2024-01-01T00:00:00",
+        "started_at": "2024-01-01T00:00:00",
+        "completed_at": null,
+        "error": null
+      }
+    """
+    try:
+        orchestrator = get_orchestrator()
+        plan = orchestrator.get_status(job_id)
+        
+        if plan is None:
+            raise HTTPException(status_code=404, detail=f"Job {job_id} not found")
+        
+        # Convert plan to response dict
+        response = {
+            "job_id": plan.job_id,
+            "status": plan.status.value,
+            "steps": [
+                {
+                    "step_id": step.step_id,
+                    "agent": step.agent,
+                    "action": step.action,
+                    "status": step.status.value,
+                    "dependencies": step.dependencies,
+                    "result": step.result,
+                    "error": step.error,
+                    "started_at": step.started_at.isoformat() if step.started_at else None,
+                    "completed_at": step.completed_at.isoformat() if step.completed_at else None
+                }
+                for step in plan.steps
+            ],
+            "created_at": plan.created_at.isoformat(),
+            "started_at": plan.started_at.isoformat() if plan.started_at else None,
+            "completed_at": plan.completed_at.isoformat() if plan.completed_at else None,
+            "error": plan.error
+        }
+        
+        return response
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error getting orchestrator status: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Error getting status: {str(e)}")
+
+
+@app.post("/spatial/generate", tags=["spatial"])
+def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
+    """
+    Generate spatial data based on input parcels.
+    
+    Request:
+      POST /spatial/generate
+      {
+        "parcels": [...],  # GeoJSON Feature array
+        "generation_type": "parcel_subdivision",  # or "buffer_zones", "voronoi", "grid"
+        "parameters": {
+          "target_area": 1000.0,  # for subdivision (m²)
+          "distance": 50.0,  # for buffer (meters)
+          "cell_size": 100.0  # for grid (meters)
+        }
+      }
+    
+    Response:
+      {
+        "type": "FeatureCollection",
+        "features": [...]
+      }
+    """
+    try:
+        if not request.parcels:
+            raise HTTPException(status_code=400, detail="No parcels provided")
+        
+        spatial_agent = get_spatial_agent()
+        
+        result = spatial_agent.generate(
+            parcels=request.parcels,
+            generation_type=request.generation_type,
+            parameters=request.parameters or {}
+        )
+        
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logging.error(f"Error in spatial generation: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Spatial generation error: {str(e)}")
 
 
 if __name__ == "__main__":

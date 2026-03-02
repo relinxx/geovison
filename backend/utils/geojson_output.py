@@ -1,8 +1,19 @@
 """
-GeoJSON output with suitability scores.
+GeoJSON Output Builder
 
 Merges ML model predictions back into the original GeoJSON FeatureCollection
-so the frontend can display scores on the map.
+for frontend map visualization.
+
+This module handles the transformation from:
+- Model predictions (DataFrame/list of dicts with scores)
+- Original GeoJSON features (with geometry and properties)
+
+To:
+- Enhanced GeoJSON with suitability scores in properties
+- Ready for map rendering and visualization
+
+Workflow:
+    Frontend sends parcels -> Backend adds scores -> Frontend displays on map
 """
 from typing import Any, Dict, List
 

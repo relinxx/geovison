@@ -86,15 +86,16 @@ class ApiClient {
     });
   }
 
-  // RAG: Ask zoning question
+  // RAG: Ask zoning question (placeholder endpoint)
   async zoningRagAsk(payload: {
     question: string;
     apn?: string | null;
     context?: Record<string, any>;
-  }): Promise<{ answer: string }> {
-    return this.request<{ answer: string }>('/rag/zoning/ask', {
+    session_id?: string | null;
+  }): Promise<{ answer: string; session_id?: string; citations?: any[] } | any> {
+    // Endpoint name is a placeholder; update when backend is ready
+    return this.request('/rag/zoning/ask', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
   }

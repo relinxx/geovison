@@ -57,19 +57,3 @@ body {
 .animate-float {
   animation: float 3s ease-in-out infinite;
 }
-
-/* Leaflet map styles */
-.leaflet-container {
-  height: 100%;
-  width: 100%;
-  z-index: 0;
-}
-
-.leaflet-control-container {
-  z-index: 1000;
-}
-
-/* Ensure map tiles load properly */
-.leaflet-tile-container img {
-  max-width: none !important;
-}

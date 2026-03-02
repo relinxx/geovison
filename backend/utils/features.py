@@ -1,3 +1,16 @@
+"""
+Feature Engineering Utilities
+
+This module handles feature extraction and transformation for parcel data:
+1. Extract/attach features from GeoJSON parcel data
+2. Map frontend feature names to model input column names
+3. Generate synthetic features when planning parameters are missing
+
+The feature schema (feature_schema.json) ensures consistency between:
+- Frontend feature names (lon, lat, soil_sand_pct, etc.)
+- Model training column names (Longitude, Latitude, SandContent, etc.)
+- Backend processing
+"""
 import json
 import random
 from pathlib import Path
@@ -6,6 +19,8 @@ from typing import Any, Dict, List
 import pandas as pd
 
 
+# Load feature name mapping schema (frontend -> model)
+# This ensures all components use consistent column names
 _SCHEMA_PATH = Path(__file__).resolve().parent.parent / "data" / "feature_schema.json"
 with _SCHEMA_PATH.open() as f:
     FEATURE_SCHEMA: Dict[str, str] = json.load(f)
@@ -13,7 +28,7 @@ with _SCHEMA_PATH.open() as f:
 
 def attach_features(parcels: List[Dict[str, Any]]) -> pd.DataFrame:
     """
-    Attach features to parcel GeoJSON features.
+    B2 - Attach features to parcel GeoJSON features.
     
     Uses planning parameters from frontend if provided, otherwise generates synthetic (random) values.
 
@@ -47,12 +62,19 @@ def attach_features(parcels: List[Dict[str, Any]]) -> pd.DataFrame:
         props = f.get("properties") or {}
         centroid = props.get("centroid") or {}
 
+        # Extract coordinates from centroid
         lon = centroid.get("x")
         lat = centroid.get("y")
 
-        # Use planning parameters from frontend if provided, otherwise generate synthetic values
+        # Extract or generate planning parameters
+        # Priority: Use frontend-provided values if available (user inputs or API data)
+        # Fallback: Generate synthetic/random values for development/testing
+        # In production, these should ideally come from real GIS data sources
+        
+        # Soil composition parameters (0-100 percentage)
         soil_sand_pct = props.get("soil_sand_pct")
         if soil_sand_pct is None:
+            # Synthetic: Random sand content between 10-80%
             soil_sand_pct = random.uniform(10, 80)
 
         soil_clay_pct = props.get("soil_clay_pct")
