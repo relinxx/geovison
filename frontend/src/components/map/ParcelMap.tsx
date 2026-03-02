@@ -17,7 +17,7 @@ interface ParcelMapProps {
     | 'best'
     | 'dominant'
     | 'land_use_plan';
-  onParcelSelect?: (apn: string, properties: FeatureProperties) => void;
+  onParcelSelect?: (apn: string, properties: FeatureProperties, feature: any) => void;
   onFeaturesLoaded?: (features: any[]) => void;
   /** When true, only render features with a valid zoning property (default key 'ZONING_CODE'). */
   onlyWithZoning?: boolean;
@@ -384,7 +384,7 @@ export function ParcelMap({
     });
     layer.on('click', () => {
       if (onParcelSelect) {
-        onParcelSelect(apn, props);
+        onParcelSelect(apn, props, feature);
       }
     });
   }, [onParcelSelect, styleFeature]);

@@ -19,10 +19,36 @@ Note on Rule-Based Logic:
 """
 import json
 import logging
+import math
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Iterable
 
 import pandas as pd
+
+
+def find_default_risk_data_path(base_dir: Optional[Path] = None) -> Optional[Path]:
+    """
+    Locate the best available precomputed environmental risk GeoJSON.
+
+    Search order:
+    1. environment_agent/data/outputs/parcels_env_risk_clipped.geojson
+    2. environment_agent/data/outputs/parcels_env_risk.geojson
+    3. frontend/public/parcels_env_risk_clipped.geojson
+    4. frontend/public/parcels_env_risk.geojson
+    """
+    agent_dir = base_dir or Path(__file__).resolve().parent
+    repo_root = agent_dir.parent.parent.parent
+
+    candidates: Iterable[Path] = (
+        agent_dir / "data" / "outputs" / "parcels_env_risk_clipped.geojson",
+        agent_dir / "data" / "outputs" / "parcels_env_risk.geojson",
+        repo_root / "frontend" / "public" / "parcels_env_risk_clipped.geojson",
+        repo_root / "frontend" / "public" / "parcels_env_risk.geojson",
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
 
 
 class SuitabilityAgent:
@@ -60,13 +86,24 @@ class SuitabilityAgent:
             which computes both XGBoost predictions and rule-based scores for comparison.
         """
         self.risk_data = pd.DataFrame()
-        
-        # If model_path is not provided, try to find the default output file
-        if model_path is None:
-            base_dir = Path(__file__).resolve().parent
-            model_path = base_dir / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
-        
-        self.load_data(model_path)
+
+        resolved_model_path: Optional[Path] = model_path
+        if resolved_model_path is not None and not resolved_model_path.exists():
+            logging.warning(
+                "Configured risk data path does not exist: %s. Attempting fallback lookup.",
+                resolved_model_path,
+            )
+            resolved_model_path = None
+
+        if resolved_model_path is None:
+            resolved_model_path = find_default_risk_data_path()
+
+        if resolved_model_path is not None:
+            self.load_data(resolved_model_path)
+        else:
+            logging.warning(
+                "No precomputed risk GeoJSON found. SuitabilityAgent will use feature-based fallback scoring."
+            )
 
     def load_data(self, path: Path) -> None:
         """
@@ -143,6 +180,64 @@ class SuitabilityAgent:
         except Exception as e:
             logging.error(f"Failed to load risk data: {e}")
 
+    @staticmethod
+    def _coerce_float(value: Any) -> Optional[float]:
+        try:
+            result = float(value)
+        except (TypeError, ValueError):
+            return None
+        if math.isnan(result) or math.isinf(result):
+            return None
+        return result
+
+    def _feature_based_risk(self, row: pd.Series) -> Optional[float]:
+        """
+        Estimate normalized risk (0..1) from available parcel features.
+
+        This is used when parcel IDs are not present in precomputed risk data.
+        """
+
+        def first_numeric(*keys: str) -> Optional[float]:
+            for key in keys:
+                if key in row:
+                    numeric = self._coerce_float(row.get(key))
+                    if numeric is not None:
+                        return numeric
+            return None
+
+        aqi = first_numeric("aqi_mean", "AirQualityIndex")
+        impervious = first_numeric("impervious_mean", "ImperviousSurface")
+        clay = first_numeric("soil_clay_pct", "ClayContent")
+        sand = first_numeric("soil_sand_pct", "SandContent")
+
+        # If no usable features are present, signal caller to keep neutral defaults.
+        if aqi is None and impervious is None and clay is None and sand is None:
+            return None
+
+        # Use conservative defaults for missing fields.
+        aqi = 75.0 if aqi is None else aqi
+        impervious = 0.5 if impervious is None else impervious
+        clay = 20.0 if clay is None else clay
+        sand = 40.0 if sand is None else sand
+
+        # Normalize all terms to [0, 1].
+        aqi_norm = min(max((aqi - 20.0) / 130.0, 0.0), 1.0)
+        if impervious > 1.0:
+            impervious_norm = min(max(impervious / 100.0, 0.0), 1.0)
+        else:
+            impervious_norm = min(max(impervious, 0.0), 1.0)
+        clay_norm = min(max(clay / 100.0, 0.0), 1.0)
+        sand_norm = min(max(sand / 100.0, 0.0), 1.0)
+
+        # Higher AQI, imperviousness, clay and lower sand generally increase risk.
+        risk_norm = (
+            0.45 * aqi_norm
+            + 0.30 * impervious_norm
+            + 0.15 * clay_norm
+            + 0.10 * (1.0 - sand_norm)
+        )
+        return min(max(risk_norm, 0.0), 1.0)
+
     def predict(self, parcels_df: pd.DataFrame) -> pd.DataFrame:
         """
         Predict land-use suitability scores based on environmental risk.
@@ -200,6 +295,7 @@ class SuitabilityAgent:
             }
             
             # Look up risk score for this parcel
+            risk_norm: Optional[float] = None
             if pid in self.risk_data.index:
                 match = self.risk_data.loc[pid]
                 
@@ -211,28 +307,36 @@ class SuitabilityAgent:
                 risk_score = match.get("xgb_risk_score", 0.0)
                 
                 # Normalize to 0-1 range for consistency with suitability scores
-                risk_norm = float(risk_score) / 100.0
+                numeric_risk = self._coerce_float(risk_score)
+                if numeric_risk is not None:
+                    risk_norm = min(max(numeric_risk / 100.0, 0.0), 1.0)
+
+            # Fall back to feature-derived risk when no APN risk lookup is available.
+            if risk_norm is None:
+                risk_norm = self._feature_based_risk(row)
+
+            if risk_norm is not None:
                 scores["environmental_risk"] = risk_norm
-                
+
                 # Convert risk to suitability scores using heuristic rules
                 # These rules are based on planning best practices:
                 # - Residential: Most risk-averse (families, schools, housing)
                 # - Commercial: Moderate risk tolerance (businesses can implement mitigation)
                 # - Industrial: Higher risk tolerance (manufacturing, warehouses)
                 # - Green: Inverse - high-risk areas are good for conservation/buffers
-                
+
                 # Residential: High penalty for risk (base 0.8, subtract risk)
                 # Ensures residential is only suitable in very low-risk areas
                 scores["residential"] = max(0.0, 0.8 - risk_norm)
-                
+
                 # Commercial: Moderate penalty (base 0.7, subtract 80% of risk)
                 # Commercial development can tolerate moderate risk with mitigation
                 scores["commercial"] = max(0.0, 0.7 - risk_norm * 0.8)
-                
+
                 # Industrial: Lower penalty (base 0.6, subtract 50% of risk)
                 # Industrial uses are less sensitive to environmental hazards
                 scores["industrial"] = max(0.0, 0.6 - risk_norm * 0.5)
-                
+
                 # Green space: Positive relationship (base 0.2, add risk)
                 # High-risk areas are ideal for conservation, buffers, parks
                 # This supports natural hazard mitigation through green infrastructure

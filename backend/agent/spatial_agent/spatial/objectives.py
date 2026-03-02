@@ -3,8 +3,36 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import logging
 
 from .types import Chromosome, ObjectiveFunction, OptimizationContext
+
+logger = logging.getLogger(__name__)
+
+_OBJECTIVE_LOG_COUNTS: dict[str, int] = {}
+_OBJECTIVE_LOG_FIRST = 5
+_OBJECTIVE_LOG_EVERY = 100
+
+
+def _should_log_objective(name: str) -> bool:
+    count = _OBJECTIVE_LOG_COUNTS.get(name, 0) + 1
+    _OBJECTIVE_LOG_COUNTS[name] = count
+    return count <= _OBJECTIVE_LOG_FIRST or count % _OBJECTIVE_LOG_EVERY == 0
+
+
+def _log_objective(name: str, value: float, chromosome: Chromosome, context: OptimizationContext) -> None:
+    if not logger.isEnabledFor(logging.DEBUG):
+        return
+    if not _should_log_objective(name):
+        return
+    logger.debug(
+        "Objective evaluated | objective=%s | call_index=%d | value=%.6f | chromosome_length=%d | parcel_count=%d",
+        name,
+        _OBJECTIVE_LOG_COUNTS[name],
+        value,
+        len(chromosome),
+        len(context.parcels),
+    )
 
 
 def mean_suitability_loss(
@@ -21,7 +49,9 @@ def mean_suitability_loss(
             label = context.land_use_labels[gene]
             total_score += parcel.suitability.get(label, 0.0)
 
-    return -(total_score / len(context.parcels))
+    value = -(total_score / len(context.parcels))
+    _log_objective("mean_suitability_loss", value, chromosome, context)
+    return value
 
 
 def environmental_risk_exposure(
@@ -46,7 +76,9 @@ def environmental_risk_exposure(
             intensity = risk_intensity.get(label, 1.0)
             total_exposure += parcel.risk_score_norm * intensity
 
-    return total_exposure / len(context.parcels)
+    value = total_exposure / len(context.parcels)
+    _log_objective("environmental_risk_exposure", value, chromosome, context)
+    return value
 
 
 def zoning_violation_penalty(
@@ -62,7 +94,9 @@ def zoning_violation_penalty(
         if parcel.allowed_use_codes and gene not in parcel.allowed_use_codes:
             violations += 1
 
-    return violations / len(context.parcels)
+    value = violations / len(context.parcels)
+    _log_objective("zoning_violation_penalty", value, chromosome, context)
+    return value
 
 
 def fragmentation_penalty(
@@ -86,7 +120,9 @@ def fragmentation_penalty(
 
     if edge_count == 0:
         return 0.0
-    return boundary_changes / edge_count
+    value = boundary_changes / edge_count
+    _log_objective("fragmentation_penalty", value, chromosome, context)
+    return value
 
 
 def make_land_use_balance_penalty(
@@ -121,6 +157,7 @@ def make_land_use_balance_penalty(
         deviation = 0.0
         for label in context.land_use_labels:
             deviation += abs(current_mix.get(label, 0.0) - normalized_target.get(label, 0.0))
+        _log_objective("land_use_balance_penalty", deviation, chromosome, context)
         return deviation
 
     land_use_balance_penalty.__name__ = "land_use_balance_penalty"

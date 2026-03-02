@@ -29,7 +29,9 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{include = "zoning_agent", from = "src"}]
+# This subproject is used as an application module inside backend/agent.
+# Disable wheel packaging mode to avoid invalid package-path resolution.
+package-mode = false
 
 
 [build-system]

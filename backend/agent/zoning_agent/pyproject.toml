@@ -22,7 +22,9 @@ dependencies = [
 ]
 
 [tool.poetry]
-packages = [{include = "zoning_agent", from = "src"}]
+# This subproject is consumed as part of backend/agent; disable package mode
+# to avoid requiring a nonexistent `src/zoning_agent` package layout.
+package-mode = false
 
 
 [build-system]

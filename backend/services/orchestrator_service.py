@@ -79,6 +79,7 @@ class OrchestratorService:
         enable_spatial : bool
             Whether to run spatial stage
         """
+        current_step: str | None = None
         try:
             # Update to running status
             await self.job_store.update_job(job_id, status="running", stage="environment", progress=0)
@@ -86,6 +87,7 @@ class OrchestratorService:
             # ============================================================
             # STAGE 1: ENVIRONMENT (0-30%)
             # ============================================================
+            current_step = "environment"
             logger.info(f"[JOB {job_id}] Stage started: environment")
             await self.job_store.update_step(job_id, "environment", "running")
             
@@ -98,6 +100,7 @@ class OrchestratorService:
             # ============================================================
             # STAGE 2: ZONING (30-60%)
             # ============================================================
+            current_step = "zoning"
             logger.info(f"[JOB {job_id}] Stage started: zoning")
             await self.job_store.update_job(job_id, stage="zoning")
             await self.job_store.update_step(job_id, "zoning", "running")
@@ -111,6 +114,7 @@ class OrchestratorService:
             # ============================================================
             # STAGE 3: MERGE (60-80%)
             # ============================================================
+            current_step = "merge"
             logger.info(f"[JOB {job_id}] Stage started: merge")
             await self.job_store.update_job(job_id, stage="merge")
             await self.job_store.update_step(job_id, "merge", "running")
@@ -125,6 +129,7 @@ class OrchestratorService:
             # STAGE 4: SPATIAL (80-100%, optional)
             # ============================================================
             if enable_spatial:
+                current_step = "spatial"
                 logger.info(f"[JOB {job_id}] Stage started: spatial")
                 await self.job_store.update_job(job_id, stage="spatial")
                 await self.job_store.update_step(job_id, "spatial", "running")
@@ -150,6 +155,7 @@ class OrchestratorService:
                 stage="completed",
                 result=merged_data
             )
+            current_step = None
             
             logger.info(f"[JOB {job_id}] Job completed successfully")
             
@@ -157,10 +163,14 @@ class OrchestratorService:
             # Handle errors
             error_msg = str(e)
             logger.error(f"[JOB {job_id}] Error occurred: {error_msg}", exc_info=True)
+
+            if current_step is not None:
+                await self.job_store.update_step(job_id, current_step, "failed")
             
             await self.job_store.update_job(
                 job_id,
                 status="failed",
+                stage=current_step or "failed",
                 error=error_msg
             )
     

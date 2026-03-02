@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ParcelMap } from '../components/map/ParcelMap';
 import { ParcelInfoSidebar } from '../components/sidebar/ParcelInfoSidebar';
@@ -77,6 +77,7 @@ export function HomePage({
   const [totalParcels, setTotalParcels] = useState<number>(0);
   const [showPlanOverlays, setShowPlanOverlays] = useState(false);
   const [allMapFeatures, setAllMapFeatures] = useState<any[]>([]);
+  const [selectedFeatureById, setSelectedFeatureById] = useState<Map<string, any>>(new Map());
   const [mixTargets, setMixTargets] = useState<LandUseMixTargets>({
     residential: 35,
     commercial: 25,
@@ -119,28 +120,73 @@ export function HomePage({
     return '';
   };
 
+  useEffect(() => {
+    setSelectedFeatureById((prev) => {
+      if (prev.size === 0) {
+        return prev;
+      }
+
+      const selectedSet = new Set(selectedParcels);
+      const next = new Map<string, any>();
+      for (const [parcelId, feature] of prev.entries()) {
+        if (selectedSet.has(parcelId)) {
+          next.set(parcelId, feature);
+        }
+      }
+
+      if (next.size === prev.size) {
+        return prev;
+      }
+      return next;
+    });
+  }, [selectedParcels]);
+
   // Generate optimized land use plan
   const handleGenerateLandUsePlan = async () => {
     if (selectedParcels.length === 0) {
-      toast.error('Select at least one parcel before generating plans.');
+      const message = 'Select at least one parcel before generating plans.';
+      setPlannerErrorMessage(message);
+      toast.error(message);
       return;
     }
 
+    const selectedFeaturesFromClicks = selectedParcels
+      .map((parcelId) => selectedFeatureById.get(parcelId))
+      .filter((feature): feature is any => Boolean(feature));
+
     const selectedParcelSet = new Set(selectedParcels);
-    const selectedFeatures = allMapFeatures.filter((feature) =>
+    const selectedFeaturesFromMapData = allMapFeatures.filter((feature) =>
       selectedParcelSet.has(extractFeatureParcelId(feature))
     );
 
+    const selectedFeatureMap = new Map<string, any>();
+    for (const feature of selectedFeaturesFromMapData) {
+      const parcelId = extractFeatureParcelId(feature);
+      if (parcelId) {
+        selectedFeatureMap.set(parcelId, feature);
+      }
+    }
+    for (const feature of selectedFeaturesFromClicks) {
+      const parcelId = extractFeatureParcelId(feature);
+      if (parcelId && !selectedFeatureMap.has(parcelId)) {
+        selectedFeatureMap.set(parcelId, feature);
+      }
+    }
+    const selectedFeatures = Array.from(selectedFeatureMap.values());
+
     if (selectedFeatures.length === 0) {
-      toast.error('Selected parcels were not found in loaded map data.');
+      const message =
+        'Selected parcels are missing geometry in the current map state. Re-select parcels and try again.';
+      setPlannerErrorMessage(message);
+      toast.error(message);
       return;
     }
 
     const parcelCount = selectedFeatures.length;
     if (parcelCount > 3000) {
-      toast.error(
-        `You selected ${parcelCount} parcels. Please reduce selection to 3000 or fewer for interactive planning.`
-      );
+      const message = `You selected ${parcelCount} parcels. Please reduce selection to 3000 or fewer for interactive planning.`;
+      setPlannerErrorMessage(message);
+      toast.error(message);
       return;
     }
 
@@ -199,6 +245,11 @@ export function HomePage({
         elapsed_seconds: response.settings?.elapsed_seconds,
         plans: response.plans?.length,
       });
+      if (!response.plans || response.plans.length === 0) {
+        const noPlanMessage = 'Optimization completed but no plans were returned.';
+        setPlannerErrorMessage(noPlanMessage);
+        toast.error(noPlanMessage);
+      }
       if (response.debug_timeline && response.debug_timeline.length > 0) {
         console.table(response.debug_timeline);
       }
@@ -290,10 +341,18 @@ export function HomePage({
                   scoresById={suitabilityScores}
                   colorMode={colorMode as any}
                   selectedParcelIds={selectedParcels}
-                  onParcelSelect={(apn, props) => {
+                  onParcelSelect={(apn, props, feature) => {
                     const alreadySelected = selectedParcels.includes(apn);
                     if (alreadySelected) {
                       onParcelSelection(selectedParcels.filter((id) => id !== apn));
+                      setSelectedFeatureById((prev) => {
+                        if (!prev.has(apn)) {
+                          return prev;
+                        }
+                        const next = new Map(prev);
+                        next.delete(apn);
+                        return next;
+                      });
                       if (selectedParcelApn === apn) {
                         setSelectedParcelApn(null);
                         setSelectedParcelProps(null);
@@ -307,6 +366,16 @@ export function HomePage({
                     setSelectedParcelApn(apn);
                     setSelectedParcelProps(props);
                     onParcelSelection([...selectedParcels, apn]);
+                    if (feature) {
+                      setSelectedFeatureById((prev) => {
+                        if (prev.get(apn) === feature) {
+                          return prev;
+                        }
+                        const next = new Map(prev);
+                        next.set(apn, feature);
+                        return next;
+                      });
+                    }
 
                     toast.success(`Parcel ${apn} selected`, {
                       description: 'Parcel details are now available in the sidebar',

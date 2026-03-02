@@ -1,5 +1,6 @@
 import os
 import pdfplumber
+from pathlib import Path
 from langchain_chroma import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
@@ -8,10 +9,10 @@ from dotenv import load_dotenv
 load_dotenv()
 os.environ["OPENAI_API_KEY"] = os.getenv("OPENAI_API_KEY")
 
-DATA_DIR = r"C:\Users\relinxx\Documents\geovision\geovison\concept_practice\zoning_agent\src\data"
+DATA_DIR = Path(__file__).resolve().parent / "data"
 
 def load_files(file_path: str):
-    path = file_path.lower()
+    path = str(file_path)
     if path.endswith(".pdf"):
         pdf_text = []
         with pdfplumber.open(path) as pdf:
@@ -30,9 +31,9 @@ def chunk_text(text):
 def insert_into_chroma():
     all_chunks = []
 
-    for filename in os.listdir(DATA_DIR):
+    for filename in os.listdir(str(DATA_DIR)):
         if filename.lower().endswith(".pdf"):
-            file_path = os.path.join(DATA_DIR, filename)
+            file_path = os.path.join(str(DATA_DIR), filename)
             print(f"Processing: {file_path}")
             text = load_files(file_path)
             chunks = chunk_text(text)

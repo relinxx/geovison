@@ -21,51 +21,128 @@ class ApiClient {
   private baseUrl: string;
 
   constructor(baseUrl: string) {
-    this.baseUrl = baseUrl;
+    this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
+  }
+
+  private buildBaseCandidates(): string[] {
+    const candidates: string[] = [];
+    const pushCandidate = (value: string) => {
+      const normalized = String(value || '').replace(/\/+$/, '');
+      if (!normalized) return;
+      if (!candidates.includes(normalized)) {
+        candidates.push(normalized);
+      }
+    };
+
+    pushCandidate(this.baseUrl);
+    if (this.baseUrl.endsWith('/api')) {
+      pushCandidate(this.baseUrl.slice(0, -4));
+    } else {
+      pushCandidate(`${this.baseUrl}/api`);
+    }
+
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      const origin = window.location.origin.replace(/\/+$/, '');
+      pushCandidate(origin);
+      pushCandidate(`${origin}/api`);
+    }
+
+    pushCandidate('http://localhost:8000');
+    pushCandidate('http://localhost:8000/api');
+    pushCandidate('http://127.0.0.1:8000');
+    pushCandidate('http://127.0.0.1:8000/api');
+
+    return candidates;
   }
 
   private async request<T>(
     endpoint: string,
     options?: RequestInit
   ): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
-    
-    try {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          ...options?.headers,
-        },
-      });
+    const baseCandidates = this.buildBaseCandidates();
+    let lastError: Error | null = null;
+    let lastStatus: number | null = null;
+    let lastResponseText = '';
 
-      const responseText = await response.text();
-
-      if (!response.ok) {
-        console.error(`API Error [${response.status}]:`, responseText);
-        throw new Error(
-          `API request failed: ${response.status} ${response.statusText} - ${responseText}`
-        );
-      }
+    for (let index = 0; index < baseCandidates.length; index += 1) {
+      const base = baseCandidates[index];
+      const url = `${base}${endpoint}`;
 
       try {
-        return JSON.parse(responseText) as T;
-      } catch (parseError: any) {
-        const preview = responseText.slice(0, 280);
-        throw new Error(
-          `Invalid JSON response from ${endpoint}: ${parseError?.message || parseError}. Response preview: ${preview}`
-        );
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            'Content-Type': 'application/json',
+            ...options?.headers,
+          },
+        });
+        const responseText = await response.text();
+
+        if (!response.ok) {
+          lastStatus = response.status;
+          lastResponseText = responseText;
+
+          const shouldRetry =
+            (response.status === 404 || response.status === 405) &&
+            index < baseCandidates.length - 1;
+
+          if (shouldRetry) {
+            console.warn(
+              `[API] ${response.status} on ${url}; retrying with alternate base URL`
+            );
+            continue;
+          }
+
+          console.error(`API Error [${response.status}] at ${url}:`, responseText);
+          throw new Error(
+            `API request failed at ${url}: ${response.status} ${response.statusText} - ${responseText}`
+          );
+        }
+
+        try {
+          return JSON.parse(responseText) as T;
+        } catch (parseError: any) {
+          const shouldRetry = index < baseCandidates.length - 1;
+          if (shouldRetry) {
+            console.warn(
+              `[API] Invalid JSON from ${url}; retrying with alternate base URL`
+            );
+            continue;
+          }
+          const preview = responseText.slice(0, 280);
+          throw new Error(
+            `Invalid JSON response from ${url}: ${parseError?.message || parseError}. Response preview: ${preview}`
+          );
+        }
+      } catch (error: any) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+
+        const isNetworkError =
+          error instanceof TypeError && error.message.includes('fetch');
+        const hasMoreCandidates = index < baseCandidates.length - 1;
+
+        if (isNetworkError && hasMoreCandidates) {
+          console.warn(`[API] Network error on ${url}; trying next base URL`);
+          continue;
+        }
+
+        if (!hasMoreCandidates) {
+          if (isNetworkError) {
+            throw new Error(
+              `Failed to connect to backend. Tried: ${baseCandidates.join(', ')}`
+            );
+          }
+          throw lastError;
+        }
       }
-    } catch (error) {
-      // Handle network errors (CORS, connection refused, etc.)
-      if (error instanceof TypeError && error.message.includes('fetch')) {
-        console.error('Network error - is the backend running?', error);
-        throw new Error(
-          `Failed to connect to backend at ${url}. Please ensure the backend server is running on ${this.baseUrl}`
-        );
-      }
-      throw error;
     }
+
+    if (lastError) {
+      throw lastError;
+    }
+    throw new Error(
+      `API request failed for ${endpoint}${lastStatus ? ` (status ${lastStatus})` : ''}${lastResponseText ? `: ${lastResponseText}` : ''}`
+    );
   }
 
   // TODO: Integrate with FastAPI backend

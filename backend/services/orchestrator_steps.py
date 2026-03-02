@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from agent.environment_agent.agent import SuitabilityAgent
+from agent.environment_agent.agent import SuitabilityAgent, find_default_risk_data_path
 from agent.spatial_agent.spatial.config import NSGA2Config, SpatialConfig
 from agent.spatial_agent.spatial.optimizer import SpatialOptimizer
 from agent.spatial_agent.spatial.types import ParcelRecord
@@ -44,8 +44,7 @@ async def run_environment_stage(parcel_ids: List[str]) -> Dict[str, Any]:
     
     try:
         # Initialize environment agent
-        backend_dir = Path(__file__).resolve().parent.parent
-        model_path = backend_dir / "agent" / "environment_agent" / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
+        model_path = find_default_risk_data_path()
         agent = SuitabilityAgent(model_path=model_path)
         
         # Create DataFrame with parcel IDs
@@ -98,7 +97,39 @@ async def run_zoning_stage(parcel_ids: List[str]) -> Dict[str, Any]:
         # Initialize RAG service
         backend_dir = Path(__file__).resolve().parent.parent
         persist_dir = backend_dir / "agent" / "zoning_agent" / "src" / "chroma_db"
-        rag_service = RagService(persist_dir=persist_dir)
+        try:
+            rag_service = RagService(persist_dir=persist_dir)
+        except Exception as exc:
+            placeholder_note = (
+                "RAG placeholder mode: OpenAI credentials are missing or RAG is unavailable. "
+                "Configure OPENAI_API_KEY (or CHROMA_OPENAI_API_KEY) and restart backend."
+            )
+            logger.warning(
+                "[ZONING] RAG unavailable (%s). Returning placeholder zoning results.",
+                exc,
+            )
+            return {
+                "stage": "zoning",
+                "parcel_count": len(parcel_ids),
+                "note": placeholder_note,
+                "results": [
+                    {
+                        "parcel_id": parcel_id,
+                        "regulations_found": 1,
+                        "regulations": [
+                            {
+                                "source": "placeholder",
+                                "jurisdiction": "",
+                                "section": "",
+                                "text_preview": placeholder_note,
+                            }
+                        ],
+                        "placeholder": True,
+                        "reason": str(exc),
+                    }
+                    for parcel_id in parcel_ids
+                ],
+            }
         
         # For orchestrator, we retrieve general zoning info for each parcel
         # In a full implementation, this would query parcel metadata first

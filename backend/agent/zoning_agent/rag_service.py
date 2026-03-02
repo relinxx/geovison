@@ -84,7 +84,10 @@ class RagService:
         self.persist_dir.mkdir(parents=True, exist_ok=True)
 
         # Initialize Chroma persistent client and collection
-        self.client = chromadb.PersistentClient(path=str(self.persist_dir))
+        self.client = chromadb.PersistentClient(
+            path=str(self.persist_dir),
+            settings=Settings(anonymized_telemetry=False),
+        )
         
         # ChromaDB's OpenAIEmbeddingFunction expects CHROMA_OPENAI_API_KEY env var
         # Load from OPENAI_API_KEY if CHROMA_OPENAI_API_KEY is not set

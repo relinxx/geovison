@@ -18,12 +18,15 @@ from typing import Any, Dict, List, Optional
 import time
 import uuid
 import math
+import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from agent.environment_agent.agent import SuitabilityAgent
+from agent.environment_agent.agent import SuitabilityAgent, find_default_risk_data_path
 from agent.spatial_agent.agent import SpatialAgent
 from agent.spatial_agent.spatial.config import NSGA2Config, SpatialConfig
 from agent.spatial_agent.spatial.objectives import (
@@ -41,10 +44,15 @@ import logging
 app = FastAPI(title="GeoVision Backend", version="0.1.0")
 
 # Add CORS middleware to allow frontend requests
+cors_origins_raw = os.getenv("CORS_ORIGINS", "*")
+cors_origins = [origin.strip() for origin in cors_origins_raw.split(",") if origin.strip()]
+if not cors_origins:
+    cors_origins = ["*"]
+allow_credentials = cors_origins != ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, replace with specific frontend URL
-    allow_credentials=True,
+    allow_origins=cors_origins,  # In production, set CORS_ORIGINS to explicit frontend origins.
+    allow_credentials=allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -54,6 +62,7 @@ app.include_router(orchestrator_router)
 
 _agent: Optional[SuitabilityAgent] = None
 _rag: Optional[RagService] = None
+_rag_unavailable_reason: Optional[str] = None
 _chat_sessions = ChatSessionStore()
 _spatial_agent: Optional[SpatialAgent] = None
 
@@ -62,6 +71,55 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
+
+
+@app.middleware("http")
+async def spatial_request_logger(request: Request, call_next):
+    tracked_paths = {"/spatial/optimize", "/api/spatial/optimize"}
+    if request.url.path not in tracked_paths:
+        return await call_next(request)
+
+    started_at = time.perf_counter()
+    logging.info(
+        "[spatial-request] started method=%s path=%s query=%s",
+        request.method,
+        request.url.path,
+        request.url.query,
+    )
+    try:
+        response = await call_next(request)
+    except Exception:
+        logging.error(
+            "[spatial-request] failed method=%s path=%s elapsed=%.3fs",
+            request.method,
+            request.url.path,
+            time.perf_counter() - started_at,
+            exc_info=True,
+        )
+        raise
+
+    logging.info(
+        "[spatial-request] completed method=%s path=%s status=%s elapsed=%.3fs",
+        request.method,
+        request.url.path,
+        response.status_code,
+        time.perf_counter() - started_at,
+    )
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    logging.error(
+        "Request validation failed: method=%s path=%s errors=%s",
+        request.method,
+        request.url.path,
+        exc.errors(),
+    )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": exc.errors()},
+    )
 
 
 def get_agent() -> SuitabilityAgent:
@@ -79,10 +137,7 @@ def get_agent() -> SuitabilityAgent:
     """
     global _agent
     if _agent is None:
-        # Path is relative to backend directory (where main.py is located)
-        backend_dir = Path(__file__).resolve().parent
-        # Point to the SanGIS output file
-        model_path = backend_dir / "agent" / "environment_agent" / "data" / "outputs" / "parcels_env_risk_clipped.geojson"
+        model_path = find_default_risk_data_path()
         _agent = SuitabilityAgent(model_path=model_path)
     return _agent
 
@@ -238,12 +293,14 @@ class SpatialOptimizeRequest(BaseModel):
 
 
 @app.get("/health", tags=["system"])
+@app.get("/api/health", tags=["system"], include_in_schema=False)
 def health_check() -> dict:
     """Simple health check endpoint."""
     return {"status": "ok"}
 
 
 @app.post("/predict_suitability", tags=["suitability"])
+@app.post("/api/predict_suitability", tags=["suitability"], include_in_schema=False)
 def predict_suitability(request: ParcelRequest) -> dict:
     """
     Predict land-use suitability scores for parcels based on environmental risk.
@@ -369,24 +426,69 @@ def get_spatial_agent() -> SpatialAgent:
     return _spatial_agent
 
 
+def _has_rag_api_key() -> bool:
+    key = os.getenv("OPENAI_API_KEY") or os.getenv("CHROMA_OPENAI_API_KEY")
+    return bool(str(key or "").strip())
+
+
+def _build_rag_placeholder_answer(question: str, apn: Optional[str]) -> str:
+    parcel_text = f" for parcel {apn}" if apn else ""
+    return (
+        "RAG is currently running in placeholder mode"
+        f"{parcel_text} because OpenAI API credentials are not configured. "
+        "Set OPENAI_API_KEY (or CHROMA_OPENAI_API_KEY) and restart the backend to enable "
+        "document-grounded zoning answers. "
+        f"Question received: {question}"
+    )
+
+
 @app.on_event("startup")
 def _init_rag() -> None:
-    global _rag
+    global _rag, _rag_unavailable_reason
     # Where to persist Chroma
     backend_dir = Path(__file__).resolve().parent
     persist = backend_dir / "agent" / "zoning_agent" / "src" / "chroma_db"
-    _rag = RagService(persist_dir=persist)
+
+    if not _has_rag_api_key():
+        _rag = None
+        _rag_unavailable_reason = "OPENAI_API_KEY or CHROMA_OPENAI_API_KEY not set"
+        logging.info(
+            "RAG startup in placeholder mode: %s.",
+            _rag_unavailable_reason,
+        )
+        return
+
+    try:
+        _rag = RagService(persist_dir=persist)
+        _rag_unavailable_reason = None
+    except Exception as exc:
+        _rag = None
+        _rag_unavailable_reason = str(exc)
+        logging.warning("RAG disabled at startup: %s", exc)
+        return
+
+    ingest_on_startup = os.getenv("RAG_INGEST_ON_STARTUP", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    if not ingest_on_startup:
+        logging.info("RAG startup ingestion disabled (set RAG_INGEST_ON_STARTUP=true to enable).")
+        return
+
     # Ingest PDFs from src/data if collection is empty
     data_dir = backend_dir / "agent" / "zoning_agent" / "src" / "data"
     try:
         # Only ingest if empty to avoid duplicate work
         if _rag.collection.count() == 0:
             _rag.ingest_dir(data_dir)
-    except Exception:
-        pass
+    except Exception as exc:
+        logging.warning("RAG ingestion skipped: %s", exc)
 
 
 @app.post("/rag/zoning/ask", tags=["rag", "zoning"])
+@app.post("/api/rag/zoning/ask", tags=["rag", "zoning"], include_in_schema=False)
 def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     """
     Zoning RAG endpoint with persistent Chroma and session-scoped parcel context.
@@ -397,15 +499,23 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
     - If `apn` is provided later and changes, we update the session parcel context.
     """
     try:
-        if _rag is None:
-            raise HTTPException(status_code=500, detail="RAG service not initialized")
-
         # Manage chat session
         sid = _chat_sessions.ensure(req.session_id)
         if req.apn and req.context is not None:
             # Update parcel selection for this session (first prompt after select/change)
             _chat_sessions.set_parcel(sid, req.apn, req.context)
         apn, parcel_ctx = _chat_sessions.get_parcel(sid)
+
+        if _rag is None:
+            reason = _rag_unavailable_reason or "RAG service unavailable"
+            return {
+                "answer": _build_rag_placeholder_answer(req.question, apn),
+                "session_id": sid,
+                "apn": apn,
+                "citations": [],
+                "placeholder": True,
+                "reason": reason,
+            }
 
         # Construct retrieval query using question + parcel hints
         constructed = _rag.construct_query(req.question, parcel_ctx)
@@ -432,6 +542,7 @@ def zoning_rag_ask(req: ZoningRagRequest) -> Dict[str, Any]:
 
 
 @app.post("/spatial/generate", tags=["spatial"])
+@app.post("/api/spatial/generate", tags=["spatial"], include_in_schema=False)
 def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
     """
     Generate spatial data based on input parcels.
@@ -475,6 +586,7 @@ def spatial_generate(request: SpatialGenerateRequest) -> Dict[str, Any]:
 
 
 @app.post("/spatial/optimize", tags=["spatial"])
+@app.post("/api/spatial/optimize", tags=["spatial"], include_in_schema=False)
 def spatial_optimize(request: SpatialOptimizeRequest) -> Dict[str, Any]:
     """
     Run Spatial Agent NSGA-II optimization and return top-k generated plans.
