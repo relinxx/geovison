@@ -100,8 +100,14 @@ class JobStore:
             cache_key = self._compute_cache_key(params)
             existing = self._find_completed_job_by_hash(cache_key)
             if existing:
-                logger.info(f"Cache hit: returning existing job {existing}")
-                return existing
+                # Guard against stale DB rows where outputs have been deleted.
+                meta_path = self.output_dir / existing / "job_meta.json"
+                if meta_path.exists():
+                    logger.info(f"Cache hit: returning existing job {existing}")
+                    return existing
+                logger.warning(
+                    f"Cache hit job {existing} is missing results on disk ({meta_path}); treating as cache miss"
+                )
         
         job_id = str(uuid4())
         

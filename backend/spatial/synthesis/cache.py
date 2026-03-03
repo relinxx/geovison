@@ -37,13 +37,17 @@ class LayoutCache:
         s = f"{job_id}|{plan_id}|{ruleset_id}|{seed}|{layout_version}|{params_h}"
         return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
-    def exists(self, job_id: str, plan_id: str) -> bool:
+    def exists(self, job_id: str, plan_id: str, expected_cache_key: Optional[str] = None) -> bool:
         meta_path = self.layout_dir(job_id, plan_id) / "layout_meta.json"
         if not meta_path.exists():
             return False
         try:
             meta = json.loads(meta_path.read_text())
-            return meta.get("status") == "COMPLETED"
+            if meta.get("status") != "COMPLETED":
+                return False
+            if expected_cache_key is not None:
+                return str(meta.get("cache_key") or "") == str(expected_cache_key)
+            return True
         except Exception:
             return False
 

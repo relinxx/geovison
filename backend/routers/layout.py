@@ -10,8 +10,11 @@ from pydantic import BaseModel
 
 from spatial.job_store import DEFAULT_OUTPUT_DIR, get_job_store
 from spatial.synthesis.cache import LayoutCache
+from spatial.synthesis.engine import SpatialSynthesisEngine
 from spatial.synthesis.events import get_layout_event_bus
 from spatial.synthesis.jobs import LayoutJobStatus, get_layout_job_store
+from spatial.synthesis.rules import get_default_ruleset
+from spatial.synthesis.utils import get_global_seed
 from spatial.synthesis.worker import get_layout_worker
 
 logger = logging.getLogger(__name__)
@@ -71,8 +74,25 @@ async def enqueue_layout(
     if "params" in job_params and job_params["params"] is None:
         job_params.pop("params", None)
 
+    # Compute the expected cache key for this request so we don't serve stale layouts.
+    ruleset = get_default_ruleset()
+    requested_ruleset = str(job_params.get("ruleset") or ruleset.ruleset_id)
+    seed = job_params.get("seed")
+    if seed is None:
+        seed = SpatialSynthesisEngine.derive_seed(job_id, plan_id, requested_ruleset, get_global_seed())
+    seed = int(seed)
+    normalized_params = job_params.get("params") if isinstance(job_params.get("params"), dict) else job_params
+    cache_key = LayoutCache(DEFAULT_OUTPUT_DIR).compute_cache_key(
+        job_id=job_id,
+        plan_id=plan_id,
+        layout_version=SpatialSynthesisEngine.ENGINE_VERSION,
+        ruleset_id=requested_ruleset,
+        seed=seed,
+        params=normalized_params if isinstance(normalized_params, dict) else {},
+    )
+
     cache = LayoutCache(DEFAULT_OUTPUT_DIR)
-    if cache.exists(job_id, plan_id):
+    if cache.exists(job_id, plan_id, expected_cache_key=cache_key):
         store = get_layout_job_store()
         layout_job_id = store.create_job(job_id, plan_id, params=job_params)
         store.update(layout_job_id, LayoutJobStatus.COMPLETED, progress={"stage": "cached", "percent": 100})

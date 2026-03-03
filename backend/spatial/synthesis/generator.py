@@ -57,11 +57,15 @@ class LayoutGenerator:
 
     def generate(
         self,
-        plan_geojson: Dict[str, Any],
+        plan_fc: Dict[str, Any],
         progress_callback: Optional[Callable[[str, int], None]] = None,
     ) -> Dict[str, Any]:
+        print(f"Starting synthesis in {__file__}")
+        if progress_callback:
+            progress_callback("input", 1)
         # Input is plan FeatureCollection of parcels with properties including plan_use
-        features = plan_geojson.get("features") or []
+        features = plan_fc.get("features") or []
+        print("Synthesis input feature count:", len(features))
 
         parcels: List[Tuple[str, str, Polygon]] = []
         for f in features:
@@ -81,6 +85,10 @@ class LayoutGenerator:
                 parcels.append((pid, use, poly))
             except Exception:
                 continue
+
+        if progress_callback:
+            progress_callback("input", 3)
+        print("Synthesis parsed parcel count:", len(parcels))
 
         if not parcels:
             empty = _fc([], "empty")
@@ -260,6 +268,8 @@ class LayoutGenerator:
         if progress_callback:
             progress_callback("roads", 5)
 
+        print("=== NEW SYNTHESIS PIPELINE ACTIVE ===", __file__, "roads")
+
         # --- Roads (v1 planner-grade): centroid clustering + MST arterials + Voronoi locals
         study_area_raw = unary_union([poly for _, __, poly in parcels])
         study_area = study_area_raw
@@ -387,6 +397,8 @@ class LayoutGenerator:
         if progress_callback:
             progress_callback("roads", 15)
 
+        print("=== NEW SYNTHESIS PIPELINE ACTIVE ===", __file__, "blocks")
+
         # --- Blocks (v1 planner-grade): raw study area minus buffered roads
         min_block_area_m2 = 2_000.0
         try:
@@ -454,6 +466,8 @@ class LayoutGenerator:
         if progress_callback:
             progress_callback("blocks", 30)
 
+        print("=== NEW SYNTHESIS PIPELINE ACTIVE ===", __file__, "plots")
+
         # Defaults for density and built form
         far_defaults = {
             "residential": 1.2,
@@ -513,6 +527,8 @@ class LayoutGenerator:
 
         if progress_callback:
             progress_callback("plots", 55)
+
+        print("=== NEW SYNTHESIS PIPELINE ACTIVE ===", __file__, "buildings")
 
         # --- Buildings (v1 planner-grade): setbacks in meters, FAR/height from nearest parcel use
         # Build a deterministic spatial index by centroid distance (no rtree dependency)
