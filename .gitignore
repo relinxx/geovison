@@ -84,5 +84,9 @@ frontend/public/parcels_env_risk_clipped.geojson
 Thumbs.db
 .idea/
 .vscode/
+<<<<<<< HEAD
 .bin
 *.bin
+=======
+
+>>>>>>> 1570a1e4e7bcfbb64012f332f22572dfb8497af6
